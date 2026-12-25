@@ -68,7 +68,7 @@ float3 pieces(float burst){float n=mix(34.,7.,uSize),tk=modf_(floor(uTime*11.),9
  float2 p=uv+float2((tear>.62?h1(float3(band,tk,11.))-.5:0.)*(.1+.18*burst)*uNoise,0.);
  float3 c=fill(p);
  float4 l1=layer(p,n*.6,.42,1.),l2=layer(p,n*1.3,.3,2.),l3=layer(p,n*4.5,.1,3.);
- c=mix(c,l1.rgb,l1.a*.9);c=mix(c,l2.rgb,l2.a*mix(.5,.95,uNoise));c=mix(c,l3.rgb,l3.a*uNoise);
+ c=mix(c,l1.rgb,l1.a*.9);c=mix(c,l2.rgb,l2.a*min(1.,mix(.5,.95,uNoise)));c=mix(c,l3.rgb,l3.a*min(1.,uNoise));
  float sh=(.006+.022*h1(float3(band,tk,13.))+.03*burst)*uNoise;
  c.r=mix(c.r,tP(uv+float2(sh,0.)).r,.6*step(.4,M(uv+float2(sh,0.))));c.b=mix(c.b,tP(uv-float2(sh,0.)).b,.6*step(.4,M(uv-float2(sh,0.))));
  float2 q=floor(float2(p.x*uAspect*n*.8,p.y*n*1.6));float e=h1(float3(q,floor(uTime*7.)));

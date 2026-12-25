@@ -63,17 +63,17 @@ final class Renderer {
         e.generateMipmaps(for: t); e.endEncoding()
     }
 
-    private func uniforms(_ time: Double, _ target: MTLTexture, _ look: Int) -> Uniforms {
-        Uniforms(aspect: Float(Self.size.width / Self.size.height), time: Float(time), noise: 0.85, size: 0.45, res: [Float(target.width), Float(target.height)], look: Int32(look))
+    private func uniforms(_ time: Double, _ target: MTLTexture, _ look: Int, noise: Double = 0.85) -> Uniforms {
+        Uniforms(aspect: Float(Self.size.width / Self.size.height), time: Float(time), noise: Float(noise), size: 0.45, res: [Float(target.width), Float(target.height)], look: Int32(look))
     }
 
-    func render(_ frame: CVPixelBuffer, map: [UInt8], time: Double, look: Int, to layer: CAMetalLayer?) -> CVPixelBuffer? {
+    func render(_ frame: CVPixelBuffer, map: [UInt8], time: Double, look: Int, noise: Double, to layer: CAMetalLayer?) -> CVPixelBuffer? {
         var made: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
         guard let made, let (keepIn, source) = wrap(frame), let (keepOut, out) = wrap(made), let b = commands.makeCommandBuffer() else { return nil }
         map.withUnsafeBytes { mask.replace(region: MTLRegionMake2D(0, 0, Flicker.width, Flicker.height), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: Flicker.width) }
         pass(b, hole, to: holes, [source, mask]); mip(b, holes)
-        pass(b, glitch, to: pieces[1], [source, mask, holes, pieces[0]], uniforms(time, pieces[1], look)); pieces.swapAt(0, 1)
+        pass(b, glitch, to: pieces[1], [source, mask, holes, pieces[0]], uniforms(time, pieces[1], look, noise: noise)); pieces.swapAt(0, 1)
         pass(b, comp, to: mixed, [source, pieces[0]]); mip(b, mixed)
         pass(b, grade, to: out, [mixed, mask], uniforms(time, out, look))
         if let layer, layer.drawableSize.width > 1, let drawable = layer.nextDrawable() {

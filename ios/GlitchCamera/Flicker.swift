@@ -17,6 +17,9 @@ final class Flicker {
         return hypot(a.midX - b.midX, a.midY - b.midY) / size
     }
 
+    /// 0...1: how broken the picture is right now; the sound follows it.
+    private(set) var level = 0.0
+
     func reset() { people = [] }
 
     func update(_ boxes: [CGRect], at t: Double) {
@@ -34,17 +37,21 @@ final class Flicker {
     }
 
     /// amount 0: nobody is glitched. 1: always. Between: that share of the time, coming and going.
-    func draw(at t: Double, amount: Double, calm: Bool) -> [UInt8] {
+    /// grow: how far the rectangle reaches beyond the person.
+    func draw(at t: Double, amount: Double, grow: Double, calm: Bool) -> [UInt8] {
         for i in map.indices { map[i] = 0 }
+        level = 0
         guard amount > 0.015 else { return map }
         for i in people.indices {
-            if amount > 0.985 { fill(people[i].box); continue }
+            let box = people[i].box.insetBy(dx: -people[i].box.width * grow, dy: -people[i].box.height * grow * 0.6)
+            if amount > 0.985 { fill(box); level = 1; continue }
             step(&people[i], t, amount, calm)
             let p = people[i]
-            if p.cover == 1 { fill(p.box) } else {
+            level = max(level, p.cover)
+            if p.cover == 1 { fill(box) } else {
                 for s in p.strips {
-                    fill(CGRect(x: p.box.minX + s.minX * p.box.width, y: p.box.minY + s.minY * p.box.height,
-                                width: s.width * p.box.width, height: s.height * p.box.height))
+                    fill(CGRect(x: box.minX + s.minX * box.width, y: box.minY + s.minY * box.height,
+                                width: s.width * box.width, height: s.height * box.height))
                 }
             }
         }

@@ -12,7 +12,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
 
     @Published var movie = false { didSet { sync() } }
     @Published var sound = UserDefaults.standard.object(forKey: "sound") as? Bool ?? true { didSet { UserDefaults.standard.set(sound, forKey: "sound"); sync() } }
-    @Published var amount = UserDefaults.standard.object(forKey: "amount") as? Double ?? 0.6 { didSet { UserDefaults.standard.set(amount, forKey: "amount"); share() } }
+    @Published var amount = UserDefaults.standard.object(forKey: "level") as? Double ?? 0.5 { didSet { UserDefaults.standard.set(amount, forKey: "level"); share() } }
     @Published var look = UserDefaults.standard.object(forKey: "look") as? Int ?? 1 { didSet { UserDefaults.standard.set(look, forKey: "look"); share() } }
     @Published private(set) var live = false
     @Published private(set) var recording: Date?
@@ -23,12 +23,12 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
 
     let layer = CAMetalLayer()
     private let session = AVCaptureSession(), queue = DispatchQueue(label: "camera", qos: .userInteractive), setup = DispatchQueue(label: "setup")
-    private let renderer = Renderer(), detector = Detector(), flicker = Flicker()
+    private let renderer = Renderer(), detector = Detector(), flicker = Flicker(), noise = SoundGlitch()
     private var input, microphone: AVCaptureDeviceInput?
     private let pictures = AVCaptureVideoDataOutput(), voice = AVCaptureAudioDataOutput()
     private var front = false, base: CGFloat = 1, ready = false
     // used on `queue`
-    private var settings = (amount: 0.6, look: 1), recorder: Recorder?, last: CVPixelBuffer?, first = true, lonely = 0.0, start = 0.0, said = false
+    private var settings = (amount: 0.5, look: 1), recorder: Recorder?, last: CVPixelBuffer?, first = true, lonely = 0.0, clock = 0.0, before = 0.0, said = false
     private let calm = UIAccessibility.isReduceMotionEnabled
     #if targetEnvironment(simulator)
     private var demo: DispatchSourceTimer?
@@ -137,7 +137,10 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
     // MARK: frames
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
-        if output === voice { recorder?.add(sound: sample); return }
+        if output === voice {
+            if let recorder { noise.run(sample); recorder.add(sound: sample) }
+            return
+        }
         guard let frame = CMSampleBufferGetImageBuffer(sample) else { return }
         autoreleasepool { show(frame, detector.people(in: frame), CMSampleBufferGetPresentationTimeStamp(sample)) }
     }
@@ -145,10 +148,15 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
     /// Every frame is shown together with its own detection, so nobody slips out of the glitch.
     private func show(_ frame: CVPixelBuffer, _ boxes: [CGRect], _ time: CMTime) {
         let t = time.seconds
-        if start == 0 { start = t; lonely = t }
+        if before == 0 { lonely = t }
+        // Up to the middle of the dial the glitch comes more and more often (95% of the time at 50). From there on it also gets wilder.
+        let v = settings.amount, wild = max(0, v * 2 - 1), share = v <= 0.5 ? v * 1.9 : min(1, 0.95 + wild * 0.1)
+        clock += min(0.1, max(0, t - before)) * (calm ? 0.3 : 1 + 0.6 * wild); before = t
+        if clock > 3600 { clock = 0 }
         flicker.update(boxes, at: t)
-        let map = flicker.draw(at: t, amount: settings.amount, calm: calm)
-        guard let picture = renderer?.render(frame, map: map, time: (t - start).truncatingRemainder(dividingBy: 3600) * (calm ? 0.3 : 1), look: settings.look, to: layer) else { return }
+        let map = flicker.draw(at: t, amount: share, grow: wild * 0.16, calm: calm)
+        noise.level = flicker.level * (0.35 + 0.65 * v)
+        guard let picture = renderer?.render(frame, map: map, time: clock, look: settings.look, noise: 0.85 + 0.75 * wild, to: layer) else { return }
         last = picture; recorder?.add(picture, at: time)
         if !boxes.isEmpty { lonely = t }
         let none = t - lonely > 3

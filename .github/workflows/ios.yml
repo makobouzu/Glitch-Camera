@@ -9,7 +9,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build
         working-directory: ios
         run: |
@@ -29,6 +29,6 @@ jobs:
           xcrun simctl launch "$id" com.makobouzu.glitchcamera; mkdir shots
           for i in 1 2 3; do sleep 8; xcrun simctl io "$id" screenshot shots/$i.png; done
           xcrun simctl spawn "$id" launchctl list | grep -q com.makobouzu.glitchcamera && echo "::notice::the app is still running"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with: { name: screens, path: ios/shots }
