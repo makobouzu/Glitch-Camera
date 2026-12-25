@@ -8,6 +8,7 @@ A camera that finds people and breaks only the rectangle around each of them. Ev
 
 - `public/detector.js` detection worker (YOLO11n, ONNX Runtime Web; WebGPU, WASM fallback, and a small build for Safari)
 - `public/flicker.js` when the glitch comes and goes, for each person separately
+- `public/sound.js` breaks the recorded sound at the same moments
 - `public/dial.js` the control for the effect
 - `public/render.js` glitch and color grading shaders (WebGL2)
 - `public/cover.js` the loading screen

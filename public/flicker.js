@@ -13,6 +13,7 @@ export function createFlicker() {
     return out;
   }
   return {
+    level: 0, // 0..1: how broken the picture is right now; the sound follows it
     reset() { people = []; },
     // boxes: 0..1, y downwards.
     update(boxes, t) {
@@ -26,15 +27,16 @@ export function createFlicker() {
       people = people.filter(p => t - p.seen < .35); // one missed frame is not a disappearance
     },
     // amount 0: nobody is glitched. 1: always. Between: that share of the time, coming and going.
-    draw(t, amount, w, h, still) {
+    draw(t, amount, w, h, still, grow = 0) { // grow: how far the rectangle reaches beyond the person
       if (w !== W || h !== H) { W = w; H = h; map = new Uint8Array(w * h); } else map.fill(0);
       const rect = b => {
         const x0 = Math.max(0, Math.round(b[0] * w)), x1 = Math.min(w, Math.round(b[2] * w)), y1 = Math.min(h, Math.max(Math.round(b[3] * h), Math.round(b[1] * h) + 1));
         for (let y = Math.max(0, Math.round(b[1] * h)); y < y1; y++) if (x1 > x0) map.fill(255, y * w + x0, y * w + x1);
       };
-      if (amount < .015) return map;
+      this.level = 0; if (amount < .015) return map;
       for (const p of people) {
-        if (amount > .985) { rect(p.b); continue; }
+        const gx = (p.b[2] - p.b[0]) * grow, gy = (p.b[3] - p.b[1]) * grow * .6, big = [p.b[0] - gx, p.b[1] - gy, p.b[2] + gx, p.b[3] + gy];
+        if (amount > .985) { rect(big); this.level = 1; continue; }
         if (t >= p.to || p.to - t > 6 * Math.max(.2, p.on ? amount : 1 - amount)) { // the second case: the slider was moved
           p.on = !p.on; p.from = t;
           p.to = t + Math.max(.12, 3.4 * (p.on ? amount : 1 - amount) * rnd(.4, 1.6));
@@ -45,8 +47,9 @@ export function createFlicker() {
           p.cover = p.on ? (edge && !still ? [.15, .35, .6, 1][Math.random() * 4 | 0] : Math.random() < .1 ? .65 : 1) : Math.random() < .07 ? .12 : 0;
           p.seed = p.cover > 0 && p.cover < 1 ? strips([0, 0, 1, 1], p.cover) : null;
         }
-        if (p.cover === 1) rect(p.b);
-        else if (p.cover) { const [x, y, X, Y] = p.b; for (const s of p.seed || []) rect([x + s[0] * (X - x), y + s[1] * (Y - y), x + s[2] * (X - x), y + s[3] * (Y - y)]); }
+        this.level = Math.max(this.level, p.cover);
+        if (p.cover === 1) rect(big);
+        else if (p.cover) { const [x, y, X, Y] = big; for (const s of p.seed || []) rect([x + s[0] * (X - x), y + s[1] * (Y - y), x + s[2] * (X - x), y + s[3] * (Y - y)]); }
       }
       return map;
     },
