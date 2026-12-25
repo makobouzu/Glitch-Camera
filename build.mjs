@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
-const MODEL = 'https://github.com/nomi30701/yolo-seg-onnxruntime-web/raw/main/public/models/yolo11n-seg.onnx';
-const MODEL_SHA256 = '46ceeed3b338d1f803eb9841d41def3341d0daa48d8c2120cb5fce1ed22b6011';
+const MODEL = 'https://github.com/nomi30701/yolo-object-detection-onnxruntime-web/raw/main/public/models/yolo11n-detect.onnx';
+const MODEL_SHA256 = '';
 
 async function get(url, path, sha) {
   const r = await fetch(url);
@@ -19,20 +19,32 @@ async function get(url, path, sha) {
 
 await mkdir('public/model', { recursive: true });
 await mkdir('public/ort', { recursive: true });
-await get(MODEL, 'public/model/yolo11n-seg.onnx', MODEL_SHA256);
+await get(MODEL, 'public/model/yolo11n.onnx', MODEL_SHA256);
 
 const dist = 'node_modules/onnxruntime-web/dist/';
 for (const f of await readdir(dist)) {
-  if (f === 'ort.webgpu.min.mjs' || /^ort-wasm-simd-threaded.*\.(mjs|wasm)$/.test(f)) {
+  if (/^ort\.(webgpu|wasm)\.min\.mjs$/.test(f) || /^ort-wasm-simd-threaded(\.asyncify)?\.(mjs|wasm)$/.test(f)) {
     await copyFile(dist + f, 'public/ort/' + f);
     console.log(f, (await stat(dist + f)).size);
   }
 }
+// Safari runs out of memory compiling newer ONNX Runtime builds (WebKit bug 304810, onnxruntime issue 26827), so it gets an older, plain one.
+await mkdir('public/ort-safari', { recursive: true });
+for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) await copyFile('node_modules/ort-safari/dist/' + f, 'public/ort-safari/' + f);
+
 // AGPL-3.0: visitors can download exactly the source this page was built from.
 if (!existsSync('LICENSE')) await get('https://raw.githubusercontent.com/ultralytics/ultralytics/v8.3.0/LICENSE', 'LICENSE');
 if (!(await readFile('LICENSE', 'utf8')).includes('GNU AFFERO GENERAL PUBLIC LICENSE')) throw new Error('LICENSE is not the AGPL');
 const code = ['app.js', 'detector.js', 'render.js', 'cover.js', 'sw.js', 'index.html', 'style.css', 'icon.png', 'manifest.webmanifest'].map(f => 'public/' + f);
 execFileSync('tar', ['czf', 'public/source.tar.gz', 'LICENSE', 'README.md', 'package.json', 'build.mjs', 'vercel.json', ...code]);
 
-if (process.env.VERCEL_ENV !== 'production')
+// Preview builds only: check.html runs the detector on a photo without needing a camera or WebGL.
+if (process.env.VERCEL_ENV !== 'production') {
+  await writeFile('public/check.html', '<!DOCTYPE html><meta charset=utf-8><title>check</title><p id=t>loading</p><canvas id=c></canvas><script type=module src=check.js></script>');
+  await writeFile('public/check.js', `const t=document.getElementById('t'),c=document.getElementById('c'),x=c.getContext('2d'),i=new Image();i.src='test.jpg';await i.decode();c.width=288;c.height=384;x.drawImage(i,0,0,288,384);
+const im=x.getImageData(0,0,288,384);let n=0,info='';const w=new Worker('detector.js',{type:'module'});w.onerror=e=>t.textContent='worker error '+e.message;
+w.onmessage=({data:d})=>{if(d.type==='progress'){t.textContent='loading '+d.p;return}if(d.type==='error'){t.textContent='error '+d.message;return}if(d.type==='ready')info=d.backend+' '+d.version+' fixed='+d.fixed;
+if(d.type==='mask'&&++n===8){t.textContent=info+' people '+d.count+' ms '+Math.round(d.ms)+' DONE';x.fillStyle='rgba(255,0,0,.4)';for(let k=0;k<d.mask.length;k++)if(d.mask[k])x.fillRect(k%d.mw,k/d.mw|0,1,1);return}
+const px=im.data.slice().buffer;w.postMessage({type:'run',id:n,w:288,h:384,px},[px])};w.postMessage({type:'init',prefer:new URLSearchParams(location.search).get('backend')||'safari'});`);
   await get('https://github.com/ultralytics/assets/releases/download/v0.0.0/bus.jpg', 'public/test.jpg').catch(e => console.log('no test image', e.message));
+}

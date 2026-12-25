@@ -6,7 +6,7 @@ https://github.com/makobouzu/Glitch-Camera
 
 A camera that finds people and breaks only the rectangle around each of them. Everything runs in the browser and no image leaves the device.
 
-- `public/detector.js` detection worker (YOLO11n-seg, ONNX Runtime Web, WebGPU with WASM fallback)
+- `public/detector.js` detection worker (YOLO11n, ONNX Runtime Web; WebGPU, WASM fallback, and a small build for Safari)
 - `public/render.js` glitch and color grading shaders (WebGL2)
 - `public/cover.js` the cover
 - `public/app.js` camera, video files, recording, UI
@@ -22,5 +22,5 @@ Embed: `<iframe src="https://glitch-camera.vercel.app" allow="camera; microphone
 Copyright (C) 2026 makobouzu (Makoto Amano). GNU Affero General Public License v3.0, see `LICENSE`.
 
 - YOLO11 by Ultralytics, AGPL-3.0, https://github.com/ultralytics/ultralytics
-- ONNX export of YOLO11n-seg from https://github.com/nomi30701/yolo-seg-onnxruntime-web
+- ONNX export of YOLO11n from https://github.com/nomi30701/yolo-object-detection-onnxruntime-web
 - ONNX Runtime by Microsoft, MIT, https://github.com/microsoft/onnxruntime

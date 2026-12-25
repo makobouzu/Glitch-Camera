@@ -25,21 +25,28 @@ const cap = document.createElement('canvas'), cx = cap.getContext('2d', { alpha:
 const small = document.createElement('canvas'), sx = small.getContext('2d', { willReadFrequently: true, alpha: false });
 
 // ---- detector
-let worker, prefer = q.get('backend'), watchdog = 0, detected = 0;
+// Safari needs the small detector (see build.mjs). If the last visit ended in a crash, every size goes down a step.
+const store = { get: k => { try { return localStorage.getItem(k); } catch {} }, set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+const touch = matchMedia('(pointer:coarse)').matches, ua = navigator.userAgent;
+const safari = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) || (/Safari/.test(ua) && !/Chrom|Android|Edg/.test(ua));
+const crashed = store.get('glitch-running') === '1'; store.set('glitch-running', null);
+addEventListener('pagehide', () => store.set('glitch-running', null));
+let worker, prefer = q.get('backend') || (safari ? 'safari' : crashed ? 'wasm' : 'gpu'), watchdog = 0, detected = 0;
+const cpu = () => prefer === 'wasm' || prefer === 'safari';
 function restart() { // the GPU hung or gave nonsense: begin again on the CPU
-  if (prefer === 'wasm') return say('failed');
+  if (cpu()) return say('failed');
   prefer = 'wasm'; ready = busy = false; startDetector();
 }
-const watch = ms => { clearTimeout(watchdog); if (ms) watchdog = setTimeout(restart, ms); };
+const watch = ms => { clearTimeout(watchdog); if (ms && !cpu()) watchdog = setTimeout(restart, ms); };
 function startDetector() {
   detected = 0; worker?.terminate(); worker = new Worker('./detector.js', { type: 'module' });
   worker.onerror = () => say('failed'); worker.onmessage = onDetector;
   worker.postMessage({ type: 'init', prefer });
 }
 function onDetector({ data: d }) {
-  if (d.type === 'progress') { detected = d.p; paint(); if (!ready) d.p < 1 ? say('loading', Math.round(d.p * 100)) : (say('warming'), prefer !== 'wasm' && watch(25000)); }
+  if (d.type === 'progress') { detected = d.p; paint(); if (!ready) d.p < 1 ? say('loading', Math.round(d.p * 100)) : (say('warming'), watch(25000)); }
   else if (d.type === 'ready') { watch(0); ready = true; backend = d.backend; fixed = d.fixed; if (note && /loading|warming/.test(note[0])) say(null); begin(); }
-  else if (d.type === 'error') { busy = false; console.error(d.message); if (!ready) { if (stage) leave(); say('failed'); } else restart(); }
+  else if (d.type === 'error') { busy = false; console.error(d.message); if (!cpu()) restart(); else if (!ready) { if (stage) leave(); say('failed'); } }
   else {
     busy = false; watch(0);
     latency = latency ? latency * .85 + d.ms * .15 : d.ms;
@@ -61,7 +68,7 @@ function fit() {
   const [vw, vh] = srcSize();
   // The camera fills the screen; a file keeps its own shape.
   const a = stream || !vw ? innerWidth / innerHeight : vw / vh;
-  const long = backend === 'wasm' ? 960 : 1280;
+  const long = crashed ? 720 : touch || cpu() ? 960 : 1280;
   const w = Math.round((a >= 1 ? long : long * a) / 4) * 4, h = Math.round((a >= 1 ? long / a : long) / 4) * 4;
   if (cap.width === w && cap.height === h) return;
   cap.width = w; cap.height = h; id++; R.resize(w, h);
@@ -77,7 +84,7 @@ function detect() {
   let w, h;
   if (fixed) [w, h] = fixed;
   else {
-    const long = backend === 'wasm' ? 448 : 640, k = long / Math.max(cap.width, cap.height);
+    const long = crashed ? 320 : prefer === 'safari' ? 384 : cpu() ? 448 : 640, k = long / Math.max(cap.width, cap.height);
     w = Math.max(32, Math.round(cap.width * k / 32) * 32); h = Math.max(32, Math.round(cap.height * k / 32) * 32);
   }
   if (small.width !== w || small.height !== h) { small.width = w; small.height = h; }
@@ -85,7 +92,7 @@ function detect() {
   const px = sx.getImageData(0, 0, w, h).data.buffer;
   busy = true; watch(6000); worker.postMessage({ type: 'run', id, w, h, px }, [px]);
 }
-let last = 0, fresh = false;
+let last = 0, fresh = false, calm = 0;
 function loop(t) {
   requestAnimationFrame(loop);
   if (!running || t - last < 30) return;
@@ -100,9 +107,12 @@ function loop(t) {
 }
 
 function open() {
+  cover?.close(); cover = null;
+  try { R ||= createRenderer(view, touch || cpu() ? 1.5 : 1); } catch (e) { console.error(e); home(); return say('gl'); }
+  store.set('glitch-running', '1'); clearTimeout(calm); calm = setTimeout(() => store.set('glitch-running', null), 30000);
   running = true; fresh = false; zoom = 1; id++; awake(); latency = 0; live = false; R.setMask(new Uint8Array(1), 1, 1); view.style.visibility = 'hidden';
   video.className = stream ? (facing === 'user' ? 'cover mirror' : 'cover') : '';
-  cover?.play(false); $('intro').hidden = true; $('bar').hidden = false; $('flip').style.visibility = stream ? '' : 'hidden';
+  $('intro').hidden = true; $('bar').hidden = false; $('flip').style.visibility = stream ? '' : 'hidden';
   if (!ready && !note) say('warming'); else if (ready) say(null);
 }
 function stop() { stream?.getTracks().forEach(t => t.stop()); stream = null; if (srcUrl) URL.revokeObjectURL(srcUrl); srcUrl = null; video.removeAttribute('src'); video.srcObject = null; }
@@ -129,7 +139,7 @@ function leave() { // back to the start screen, or to the camera if nothing was 
   const chosen = stage !== 'choosing'; job++; show(null);
   if (chosen) home();
 }
-function home() { running = false; stop(); say(null); lock?.release().catch(() => {}); lock = null; $('bar').hidden = $('panel').hidden = true; $('intro').hidden = false; cover?.play(true); }
+function home() { running = false; stop(); say(null); lock?.release().catch(() => {}); lock = null; $('bar').hidden = $('panel').hidden = true; $('intro').hidden = false; store.set('glitch-running', null); clearTimeout(calm); cap.width = cap.height = 1; R?.resize(2, 2); showCover(); }
 async function file(f) {
   if (!f) return show(null);
   const me = ++job;
@@ -228,10 +238,14 @@ $('rec').onclick = record; $('save').onclick = save; $('discard').onclick = disc
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (recorder) recorder.stop(); } else if (running) { video.play().catch(() => {}); awake(); } });
 navigator.serviceWorker?.register('./sw.js').catch(() => {});
 
-let cover = null; try { cover = createCover($('cover')); } catch (e) { console.error(e); $('intro').classList.add('plain'); }
+let cover = null;
+function showCover() {
+  if (cover) return;
+  const c = $('cover').cloneNode(); $('cover').replaceWith(c); // a closed WebGL canvas cannot be used again
+  try { cover = createCover(c); } catch (e) { console.error(e); $('intro').classList.add('plain'); if (e.message === 'WebGL2') { say('gl'); $('start').disabled = $('pick').disabled = true; } }
+}
 $('more').onclick = () => { const h = $('about').hidden = !$('about').hidden; $('more').setAttribute('aria-expanded', !h); };
-startDetector(); setLang('en');
-try { R = createRenderer(view); requestAnimationFrame(loop); } catch (e) { console.error(e); say('gl'); $('start').disabled = $('pick').disabled = true; }
+startDetector(); setLang('en'); showCover(); requestAnimationFrame(loop);
 
 // Development only: ?test=1 runs on a still picture that exists in preview builds.
 if (q.has('test')) { const i = new Image(); i.onload = () => { still = i; open(); }; i.src = './test.jpg'; }

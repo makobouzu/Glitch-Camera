@@ -49,7 +49,7 @@ vec4 panels(vec2 p,float n,float seed){
  float sf=uRes.y/720.;al*=smoothstep(0.,mix(2.,12.,h1(id+35.))*sf,e.x+.5)*smoothstep(0.,mix(1.,9.,h1(id+37.))*sf,e.y+1.);
  return vec4(clamp(col,0.,1.),al);}
 void main(){vec3 fr=texture(uFrame,uv).rgb;
- if(M(uv)<.5){o=vec4(fr,1);return;} // not in a rectangle: the camera, unchanged
+ if(M(uv)<.45){o=vec4(fr,0);return;} // not in a rectangle: the camera, unchanged
  float edge=smoothstep(.42,.80,1.-textureLod(uHole,uv,1.6).a);
  vec2 p=uv+vec2(sin(uv.y*61.+uTime)*.0012+sin(uv.y*23.-uTime*.7)*.0016,sin(uv.x*47.+uTime*.6)*.0014)/vec2(uAspect,1.);
  vec4 b=texture(uBack,uv);vec3 c=mix(fill(uv),b.rgb,smoothstep(.0,.9,b.a)*.55);
@@ -65,7 +65,8 @@ void main(){vec3 fr=texture(uFrame,uv).rgb;
  float py=h1(vec3(pc,floor(uv.y*n*.35),floor(uTime*1.1)));if(pr>1.-.3*uNoise&&py>.35&&pf.x<1.5+2.*pr){vec2 s=vec2(uv.x,uv.y);if(outside(vec2(uv.x,(floor(uv.y*n*.35)+.5)/n/.35),pr>.9?1.:-1.,py,s))c=mix(c,soft(s,1.)*1.2+.06,.6);}
  // wet edges: the last picture stays a little
  vec3 pv=(texture(uPrev,uv+vec2(.0022/uAspect,.001)).rgb+texture(uPrev,uv-vec2(.0022/uAspect,0.)).rgb)*.5;c=mix(c,pv,.45*edge);
- o=vec4(mix(fr,clamp(c,0.,1.),uMix*edge),1);}`;
+ o=vec4(clamp(c,0.,1.),uMix*edge);}`;
+const COMP = HEAD + `uniform sampler2D uFrame,uM,uG;void main(){vec4 g=texture(uG,uv);o=vec4(mix(texture(uFrame,uv).rgb,g.rgb,g.a*step(.5,texture(uM,uv).r)),1);}`;
 const GRADE = HEAD + `uniform sampler2D uC,uM,uFrame;uniform int uLook;uniform float uBars,uShow;uniform vec2 uRes;
 float L(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 vec3 S(vec3 c,float k){return mix(vec3(L(c)),c,k);}
@@ -85,7 +86,7 @@ void main(){vec2 d=uv-.5;float ab=uLook==0?0.:.0022;vec2 k=d*dot(d,d)*ab*8.;
  if(uBars>.5&&abs(d.y)>uAspect/2.39*.5)c=vec3(0);
  o=vec4(c,1);}`;
 
-export function createRenderer(canvas) {
+export function createRenderer(canvas, soft = 1) { // soft: how much smaller the glitch itself is drawn
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
   if (!gl) throw new Error('WebGL2');
   const prog = fs => {
@@ -103,7 +104,7 @@ export function createRenderer(canvas) {
     }
     return { p, u };
   };
-  const P = { mask: prog(MASK), back: prog(BACK), hole: prog(HOLE), mash: prog(MASH), grade: prog(GRADE) };
+  const P = { mask: prog(MASK), back: prog(BACK), hole: prog(HOLE), mash: prog(MASH), comp: prog(COMP), grade: prog(GRADE) };
   const tex = () => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -146,7 +147,7 @@ export function createRenderer(canvas) {
       for (const v of Object.values(T).flat()) free(v);
       canvas.width = W = w; canvas.height = H = h;
       const q = (d, m) => target(Math.max(1, w / d | 0), Math.max(1, h / d | 0), m);
-      T = { m: [q(2), q(2)], b: [q(2), q(2)], hole: [q(4, true)], c: [q(1, true), q(1, true)] };
+      T = { m: [q(2), q(2)], b: [q(2), q(2)], hole: [q(4, true)], g: [q(soft), q(soft)], c: [q(1, true)] };
     },
     setFrame(src) {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, frame);
@@ -167,8 +168,10 @@ export function createRenderer(canvas) {
       const uM = T.m[0].t;
       draw(P.back, T.b[1], { ...c, uFrame: frame, uM, uPrev: T.b[0].t }); swap('b');
       draw(P.hole, T.hole[0], { ...c, uFrame: frame, uM }); mip(T.hole[0]);
-      draw(P.mash, T.c[1], { ...c, uFrame: frame, uM, uBack: T.b[0].t, uHole: T.hole[0].t, uPrev: T.c[0].t, uNoise: s.noise, uSize: s.size, uMix: s.mix }); swap('c');
-      mip(T.c[0]);
+      const g = T.g[1];
+      draw(P.mash, g, { ...c, uRes: [g.w, g.h], uFrame: frame, uM, uBack: T.b[0].t, uHole: T.hole[0].t, uPrev: T.g[0].t, uNoise: s.noise, uSize: s.size, uMix: s.mix }); swap('g');
+      draw(P.comp, T.c[0], { ...c, uFrame: frame, uM, uG: T.g[0].t });
+      if (s.look) mip(T.c[0]);
       draw(P.grade, null, { ...c, uC: T.c[0].t, uM, uFrame: frame, uLook: s.look, uBars: +s.bars, uShow: +s.mask });
     },
   };

@@ -143,5 +143,5 @@ export function createCover(canvas) {
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0);
   }
   requestAnimationFrame(frame);
-  return { play(v) { if (v && !on) { on = true; requestAnimationFrame(frame); } else on = v; } };
+  return { close() { on = false; gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.width = canvas.height = 1; } }; // gives the memory back to the camera
 }

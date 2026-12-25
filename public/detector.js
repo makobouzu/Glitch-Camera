@@ -1,8 +1,7 @@
-// Worker: YOLO11n-seg. In: RGBA pixels. Out: one 8-bit mask with a filled rectangle for every detected person.
-import * as ort from './ort/ort.webgpu.min.mjs';
+// Worker: YOLO11n. In: RGBA pixels. Out: one 8-bit mask with a filled rectangle for every detected person.
 
 const CONF = 0.22, IOU = 0.6, MAX = 60;
-let session, model, backend, tensorBuf;
+let ort, session, model, backend, tensorBuf;
 
 async function download(url) {
   const r = await fetch(url);
@@ -19,7 +18,7 @@ async function download(url) {
 }
 
 async function open(ep) {
-  session = await ort.InferenceSession.create(model, { executionProviders: [ep], graphOptimizationLevel: 'all' });
+  session = await ort.InferenceSession.create(model, { executionProviders: [ep], graphOptimizationLevel: 'all', enableMemPattern: false });
   backend = ep;
   const s = session.inputMetadata?.[0]?.shape;
   const fixed = s && typeof s[2] === 'number' && s[2] > 0 ? [s[3], s[2]] : null;
@@ -28,21 +27,18 @@ async function open(ep) {
   return fixed;
 }
 
+// prefer: 'safari' = small, single-threaded; 'wasm' = CPU; otherwise the GPU. A failure is reported and the page starts a fresh worker.
 async function init(prefer) {
-  ort.env.wasm.wasmPaths = new URL('./ort/', import.meta.url).href;
-  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+  if (prefer !== 'safari' && prefer !== 'wasm' && !(await navigator.gpu?.requestAdapter().catch(() => null))) prefer = 'wasm';
+  const cpu = prefer === 'safari' || prefer === 'wasm', dir = prefer === 'safari' ? './ort-safari/' : './ort/';
+  ort = await import(dir + (cpu ? 'ort.wasm.min.mjs' : 'ort.webgpu.min.mjs'));
+  ort.env.wasm.wasmPaths = new URL(dir, import.meta.url).href;
+  ort.env.wasm.numThreads = prefer !== 'safari' && self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
   ort.env.logLevel = 'error';
-  model = await download('./model/yolo11n-seg.onnx');
-  let fixed, adapter = null;
-  if (prefer !== 'wasm') try { adapter = await navigator.gpu?.requestAdapter(); } catch {}
-  try {
-    if (!adapter) throw 0;
-    fixed = await open('webgpu');
-  } catch (e) {
-    if (e) console.warn('WebGPU unavailable, using WASM', e);
-    fixed = await open('wasm');
-  }
-  postMessage({ type: 'ready', backend, fixed });
+  model = await download('./model/yolo11n.onnx');
+  const fixed = await open(cpu ? 'wasm' : 'webgpu');
+  model = null;
+  postMessage({ type: 'ready', backend, fixed, version: ort.env.versions?.web });
 }
 
 async function infer(px, w, h) {

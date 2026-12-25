@@ -1,5 +1,5 @@
-// The model and runtime (about 40 MB) are kept on the device after the first visit. Page code always tries the network first.
-const HEAVY = 'heavy-yolo11n-ort1.24.3', SHELL = 'shell';
+// The model and runtime (10 to 40 MB) are kept on the device after the first visit. Page code always tries the network first.
+const HEAVY = 'heavy-2', SHELL = 'shell';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== HEAVY && k !== SHELL) await caches.delete(k);
@@ -8,7 +8,7 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.search) return;
-  const heavy = /^\/(model|ort)\//.test(u.pathname);
+  const heavy = /^\/(model|ort|ort-safari)\//.test(u.pathname);
   e.respondWith((async () => {
     const c = await caches.open(heavy ? HEAVY : SHELL);
     const keep = r => { if (r.status === 200 && !r.redirected) e.waitUntil(c.put(e.request, r.clone()).catch(() => {})); return r; };

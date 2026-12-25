@@ -1,6 +1,8 @@
 node_modules
 public/model
 public/ort
+public/ort-safari
+public/check.*
 public/test.jpg
 .vercel
 public/source.tar.gz
