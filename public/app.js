@@ -111,6 +111,7 @@ function open() {
   try { R ||= createRenderer(view, touch || cpu() ? 1.5 : 1); } catch (e) { console.error(e); home(); return say('gl'); }
   store.set('glitch-running', '1'); clearTimeout(calm); calm = setTimeout(() => store.set('glitch-running', null), 30000);
   running = true; fresh = false; zoom = 1; id++; awake(); latency = 0; live = false; R.setMask(new Uint8Array(1), 1, 1); view.style.visibility = 'hidden';
+  view.className = stream ? 'cover' : '';
   video.className = stream ? (facing === 'user' ? 'cover mirror' : 'cover') : '';
   $('intro').hidden = true; $('bar').hidden = false; $('flip').style.visibility = stream ? '' : 'hidden';
   if (!ready && !note) say('warming'); else if (ready) say(null);
