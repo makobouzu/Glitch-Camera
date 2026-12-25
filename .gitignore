@@ -1,0 +1,6 @@
+node_modules
+public/model
+public/ort
+public/test.jpg
+.vercel
+public/source.tar.gz

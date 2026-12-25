@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Glitch Camera</title>
+<meta name="description" content="A camera that finds people and breaks only them.">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<video id="src" playsinline muted loop></video>
+<canvas id="view"></canvas>
+<p id="note" role="status"></p>
+<p id="clock" hidden></p>
+
+<main id="intro">
+  <canvas id="cover" aria-hidden="true"></canvas>
+  <h1>Glitch Camera</h1>
+  <button id="lang" type="button">日本語</button>
+  <div id="menu">
+    <button id="start" type="button" data-t="start">Open camera</button>
+    <button id="pick" type="button" data-t="pick">Use a video file</button>
+    <button id="more" type="button" aria-expanded="false" aria-controls="about">About</button>
+  </div>
+  <section id="about" hidden>
+    <p data-t="lead">A camera that finds people and breaks only them. Everything else stays as it is.</p>
+    <p data-t="how">YOLO draws a rectangle around each person. Inside it the picture melts, tears and is replaced by pieces of the surroundings.</p>
+    <p data-t="privacy">Everything is processed on this device. No image is sent anywhere.</p>
+    <p>makobouzu (Makoto Amano), 2026</p>
+    <p><a href="source.tar.gz" download>Source code (AGPL-3.0)</a></p>
+  </section>
+</main>
+
+<section id="panel" hidden>
+  <label><span data-t="mix">Opacity</span><input id="mix" type="range" min="0" max="1" step="0.01" value="1"></label>
+  <label><span data-t="noise">Glitch</span><input id="noise" type="range" min="0" max="1" step="0.01" value="0.75"></label>
+  <label><span data-t="erase">Erase</span><input id="erase" type="range" min="0" max="1" step="0.01" value="0.35"></label>
+  <label><span data-t="size">Block size</span><input id="size" type="range" min="0" max="1" step="0.01" value="0.45"></label>
+  <label><span data-t="speed">Speed</span><input id="speed" type="range" min="0" max="2" step="0.01" value="1"></label>
+  <div class="row">
+    <button id="bars" type="button" aria-pressed="false">2.39:1</button>
+    <button id="mask" type="button" aria-pressed="false" data-t="mask">Show mask</button>
+    <button id="sound" type="button" aria-pressed="false" data-t="sound">Sound</button>
+    <button id="pick2" type="button" data-t="file">Video file</button>
+  </div>
+</section>
+
+<nav id="bar" hidden>
+  <div id="looks" role="radiogroup" aria-label="Color"></div>
+  <div class="row">
+    <button id="home" type="button" data-t="back">Back</button>
+    <button id="adjust" type="button" aria-expanded="false" data-t="adjust">Adjust</button>
+    <button id="rec" type="button" aria-label="Record"><i></i></button>
+    <button id="photo" type="button" data-t="photo">Photo</button>
+    <button id="flip" type="button" data-t="flip">Flip</button>
+  </div>
+</nav>
+
+<section id="load" hidden>
+  <p id="stage" role="status"></p>
+  <div id="track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <button id="back" type="button" data-t="back">Back</button>
+</section>
+
+<section id="result" hidden>
+  <video id="clip" playsinline loop controls></video>
+  <img id="shot" alt="" hidden>
+  <div class="row">
+    <button id="discard" type="button" data-t="discard">Discard</button>
+    <button id="save" type="button" data-t="save">Save</button>
+  </div>
+</section>
+
+<input id="file" type="file" accept="video/*" hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>
