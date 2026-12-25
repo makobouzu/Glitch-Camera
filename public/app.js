@@ -1,5 +1,6 @@
 import { createRenderer } from './render.js';
 import { createFlicker } from './flicker.js';
+import { createCover } from './cover.js';
 import { createDial } from './dial.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
@@ -127,6 +128,7 @@ function loop(t) {
 }
 
 function open() {
+  cover?.close(); cover = null;
   try { R ||= createRenderer(view, touch || cpu() ? 1.2 : 1); } catch (e) { console.error(e); return fail('gl'); }
   store.set('glitch-running', '1'); clearTimeout(calm); calm = setTimeout(() => store.set('glitch-running', null), 30000);
   running = true; fresh = false; id++; awake(); latency = 0; live = false; flicker.reset(); view.style.visibility = 'hidden';
@@ -148,7 +150,12 @@ async function camera() {
 
 // ---- loading: detector -> first detection, or an error with a way to try again. Nothing can be touched before the end.
 let stage = null, trouble = null;
-function show(s) { stage = s; $('load').hidden = !s; paint(); }
+let cover = null;
+try { cover = createCover($('cover')); } catch (e) { console.error(e); $('load').classList.add('plain'); }
+function show(s) {
+  stage = s; $('load').hidden = !s; paint();
+  if (!s) { $('cover')?.remove(); $('load').classList.add('plain'); } // only for the first start
+}
 function paint() {
   if (!stage) return;
   const bad = stage === 'error'; $('retry').hidden = !bad || trouble === 'gl'; $('track').hidden = bad;

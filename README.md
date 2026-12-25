@@ -10,6 +10,8 @@ A camera that finds people and breaks only the rectangle around each of them. Ev
 - `public/flicker.js` when the glitch comes and goes, for each person separately
 - `public/dial.js` the control for the effect
 - `public/render.js` glitch and color grading shaders (WebGL2)
+- `public/cover.js` the loading screen
+- `assets/icon-1024.png` icon for the app stores
 - `public/app.js` camera, recording, UI
 - `public/sw.js` keeps the model on the device
 - `build.mjs` downloads the model, copies ONNX Runtime and packs the source archive
