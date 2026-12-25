@@ -1,17 +1,16 @@
 import { createRenderer } from './render.js';
 import { createFlicker } from './flicker.js';
 import { createDial } from './dial.js';
-import { createCover } from './cover.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 const TEXT = {
-  en: { lead: 'There were times when I did not want to see people, and wished they would vanish as if behind a glitch. This camera gives form to that feeling. Like a bug in a computer, only the people disappear.', start: 'Open camera',
-    privacy: 'Everything is processed on this device. Nothing is stored in the cloud or on a server.', credit: 'Credits', source: 'Source code', amount: 'Effect', adjust: 'Effect', color: 'Color', flip: 'Switch camera', back: 'Back', video: 'Video', photo: 'Photo', mode: 'Mode', sound: 'Record sound', shoot: 'Take photo', rec: 'Record', stop: 'Stop recording', last: 'Your shots', camera: 'Back to camera', today: 'Today', yesterday: 'Yesterday', play: 'Play or pause', mute: 'Sound', seek: 'Position', delphoto: 'Delete Photo', delvideo: 'Delete Video', first: 'The first time takes a little longer. After that it opens quickly.', nobody: 'Point it at people', where: 'Tap the thumbnail to save your shot', nomic: 'Microphone access was refused. Recording without sound.', discard: 'Delete', save: 'Save',
-    looks: ['None', 'Neon', 'Cold', 'Mono'], loading: p => `Loading detector ${p}%`, warming: 'Starting detector', failed: 'The detector could not start. Open the camera again to retry.',
+  en: { lead: 'There were times when I did not want to see people, and wished they would vanish as if behind a glitch. This camera gives form to that feeling. Like a bug in a computer, only the people disappear.',
+    privacy: 'Everything is processed on this device. Nothing is stored in the cloud or on a server.', credit: 'Credits', source: 'Source code', amount: 'Effect', adjust: 'Effect', info: 'About and language', shut: 'Close', language: 'Language', retry: 'Try again', color: 'Color', flip: 'Switch camera', video: 'Video', photo: 'Photo', mode: 'Mode', sound: 'Record sound', shoot: 'Take photo', rec: 'Record', stop: 'Stop recording', last: 'Your shots', camera: 'Back to camera', today: 'Today', yesterday: 'Yesterday', play: 'Play or pause', mute: 'Sound', seek: 'Position', delphoto: 'Delete Photo', delvideo: 'Delete Video', first: 'The first time takes a little longer. After that it opens quickly.', nobody: 'Point it at people', where: 'Tap the thumbnail to save your shot', nomic: 'Microphone access was refused. Recording without sound.', discard: 'Delete', save: 'Save',
+    looks: ['None', 'Neon', 'Cold', 'Mono'], loading: p => `Loading detector ${p}%`, warming: 'Starting detector', failed: 'The detector could not start.',
     denied: 'Camera access was refused. Allow it in the browser settings, then try again.', nocam: 'No camera was found.', norec: 'Recording is not supported in this browser.', gl: 'This browser does not support WebGL2.' },
-  ja: { lead: '人を見たくない時に、グリッチがかかったように見えなくしたい時があった。そんな思いを形にしたカメラ。パソコンのバグのように、人だけが消えていく。', start: 'カメラを起動',
-    privacy: '処理は端末の中だけで行われ、クラウドやサーバに保存されることはありません。', credit: 'クレジット', source: 'ソースコード', amount: 'エフェクト', adjust: 'エフェクト', color: '色味', flip: 'カメラを切り替え', back: '戻る', video: 'ビデオ', photo: '写真', mode: 'モード', sound: '音声を録音', shoot: '写真を撮る', rec: '録画', stop: '録画を停止', last: '撮ったもの', camera: 'カメラに戻る', today: '今日', yesterday: '昨日', play: '再生と一時停止', mute: '音', seek: '再生位置', delphoto: '写真を削除', delvideo: 'ビデオを削除', first: '初回は準備に少し時間がかかります。次からはすぐに開きます。', nobody: '人にカメラを向けてください', where: '保存はサムネイルから', nomic: 'マイクが使えないため、音声なしで録画します。', discard: '削除', save: '保存',
-    looks: ['なし', 'ネオン', '寒色', '白黒'], loading: p => `検出モデルを読み込み中 ${p}%`, warming: '検出を準備中', failed: '検出を開始できませんでした。もう一度カメラを開いてください。',
+  ja: { lead: '人を見たくない時に、グリッチがかかったように見えなくしたい時があった。そんな思いを形にしたカメラ。パソコンのバグのように、人だけが消えていく。',
+    privacy: '処理は端末の中だけで行われ、クラウドやサーバに保存されることはありません。', credit: 'クレジット', source: 'ソースコード', amount: 'エフェクト', adjust: 'エフェクト', info: '概要と言語', shut: '閉じる', language: '言語', retry: 'もう一度試す', color: '色味', flip: 'カメラを切り替え', video: 'ビデオ', photo: '写真', mode: 'モード', sound: '音声を録音', shoot: '写真を撮る', rec: '録画', stop: '録画を停止', last: '撮ったもの', camera: 'カメラに戻る', today: '今日', yesterday: '昨日', play: '再生と一時停止', mute: '音', seek: '再生位置', delphoto: '写真を削除', delvideo: 'ビデオを削除', first: '初回は準備に少し時間がかかります。次からはすぐに開きます。', nobody: '人にカメラを向けてください', where: '保存はサムネイルから', nomic: 'マイクが使えないため、音声なしで録画します。', discard: '削除', save: '保存',
+    looks: ['なし', 'ネオン', '寒色', '白黒'], loading: p => `検出モデルを読み込み中 ${p}%`, warming: '検出を準備中', failed: '検出を開始できませんでした。',
     denied: 'カメラの使用が許可されていません。ブラウザの設定で許可してから、もう一度お試しください。', nocam: 'カメラが見つかりません。', norec: 'このブラウザは録画に対応していません。', gl: 'このブラウザはWebGL2に対応していません。' },
 };
 let lang = 'en', note = null;
@@ -37,7 +36,7 @@ addEventListener('pagehide', () => store.set('glitch-running', null));
 let worker, prefer = q.get('backend') || (safari ? 'safari' : crashed ? 'wasm' : 'gpu'), watchdog = 0, detected = 0;
 const cpu = () => prefer === 'wasm' || prefer === 'safari';
 function restart() { // the GPU hung or gave nonsense: begin again on the CPU. The CPU gets one more chance too.
-  if (cpu() && retries++) { broken = true; worker?.terminate(); clearTimeout(watchdog); if (running || stage) leave(); return say('failed'); }
+  if (cpu() && retries++) { broken = true; worker?.terminate(); clearTimeout(watchdog); return fail('failed'); }
   if (!cpu()) prefer = 'wasm';
   ready = busy = false; startDetector(); if (running && !stage) show('detector');
 }
@@ -128,40 +127,44 @@ function loop(t) {
 }
 
 function open() {
-  cover?.close(); cover = null;
-  try { R ||= createRenderer(view, touch || cpu() ? 1.2 : 1); } catch (e) { console.error(e); home(); return say('gl'); }
+  try { R ||= createRenderer(view, touch || cpu() ? 1.2 : 1); } catch (e) { console.error(e); return fail('gl'); }
   store.set('glitch-running', '1'); clearTimeout(calm); calm = setTimeout(() => store.set('glitch-running', null), 30000);
   running = true; fresh = false; id++; awake(); latency = 0; live = false; flicker.reset(); view.style.visibility = 'hidden';
   video.className = stream && facing === 'user' ? 'mirror' : '';
-  $('intro').hidden = true; $('bar').hidden = $('top').hidden = false;
+  $('bar').hidden = $('top').hidden = false;
   layout(); say(null);
 }
 function stop() { stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; }
 async function camera() {
+  if (!running) show('detector');
   if (broken || !worker) startDetector();
   try {
     const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
     stop(); stream = s; zoom = 1; video.srcObject = s; await video.play();
     if (running) return open(); // only the lens or the side has changed
-    show('detector'); begin();
-  } catch (e) { console.error(e); if (!stream && running) home(); say(e.name === 'NotAllowedError' ? 'denied' : 'nocam'); }
+    begin();
+  } catch (e) { console.error(e); fail(e.name === 'NotAllowedError' ? 'denied' : 'nocam'); }
 }
 
-// ---- loading: detector -> first detection. Nothing can be touched before the end.
-let stage = null;
+// ---- loading: detector -> first detection, or an error with a way to try again. Nothing can be touched before the end.
+let stage = null, trouble = null;
 function show(s) { stage = s; $('load').hidden = !s; paint(); }
 function paint() {
   if (!stage) return;
+  const bad = stage === 'error'; $('retry').hidden = !bad || trouble === 'gl'; $('track').hidden = bad;
+  if (bad) { $('hint').hidden = true; $('stage').textContent = TEXT[lang][trouble]; return; }
   const p = stage === 'detector' && detected < 1 ? Math.round(detected * 100) : null; // a number only where there is one
   const T = TEXT[lang];
   $('hint').hidden = stage !== 'detector'; $('stage').textContent = p === null ? T.warming : T.loading(p);
   $('track').className = p === null ? 'wait' : ''; $('track').firstElementChild.style.width = p === null ? '' : p + '%';
   p === null ? $('track').removeAttribute('aria-valuenow') : $('track').setAttribute('aria-valuenow', p);
 }
-function leave() { show(null); home(); }
-function home() { running = false; stop(); say(null); lock?.release().catch(() => {}); lock = null; tray(null); $('bar').hidden = $('top').hidden = true; $('intro').hidden = false; store.set('glitch-running', null); clearTimeout(calm); cap.width = cap.height = 1; R?.resize(2, 2); showCover(); }
+function fail(k) { // the camera or the detector is not available
+  running = false; stop(); say(null); tray(null); lock?.release().catch(() => {}); lock = null; $('bar').hidden = $('top').hidden = true;
+  store.set('glitch-running', null); clearTimeout(calm); trouble = k; show('error');
+}
 function begin() {
-  if (stage !== 'detector' || !ready) return;
+  if (stage !== 'detector' || !ready || !(stream || still)) return;
   show('first'); open(); video.play().catch(() => {});
 }
 
@@ -248,7 +251,7 @@ function erase() { URL.revokeObjectURL(shots[at].url); shots.splice(at, 1); last
 
 // ---- controls
 function setLang(l) {
-  lang = l; document.documentElement.lang = l; $('lang').textContent = l === 'en' ? '日本語' : 'English';
+  lang = l; document.documentElement.lang = l; [...$('lang').children].forEach(b => b.setAttribute('aria-checked', b.lang === l));
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = TEXT[l][e.dataset.t];
   for (const e of document.querySelectorAll('[data-a]')) e.setAttribute('aria-label', TEXT[l][e.dataset.a]);
   [...$('looks').children].forEach((b, i) => b.lastChild.textContent = TEXT[l].looks[i]);
@@ -262,9 +265,10 @@ TEXT.en.looks.forEach((_, i) => {
   b.onclick = () => { S.look = i; $('color').classList.toggle('set', i > 0); [...$('looks').children].forEach((e, j) => e.setAttribute('aria-checked', i === j)); };
   $('looks').append(b);
 });
-$('lang').onclick = () => setLang(lang === 'en' ? 'ja' : 'en');
-$('start').onclick = () => camera();
-$('back').onclick = leave;
+[...$('lang').children].forEach(b => b.onclick = () => { setLang(b.lang); store.set('glitch-lang', b.lang); });
+const info = on => { $('about').hidden = !on; $('info').setAttribute('aria-expanded', on); if (on) { tray(null); $('shut').focus({ preventScroll: true }); } };
+$('info').onclick = () => info(true); $('shut').onclick = $('shade').onclick = () => info(false);
+$('retry').onclick = camera;
 $('flip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; stream?.getTracks().forEach(t => t.stop()); camera(); };
 function shutter() { $('shutter').setAttribute('aria-label', TEXT[lang][recorder ? 'stop' : movie() ? 'rec' : 'shoot']); }
 function setMode(m) { // 0 video, 1 photo
@@ -295,7 +299,7 @@ const percent = () => { $('value').textContent = Math.round(S.amount * 100); };
 const dial = createDial($('amount'), { value: S.amount, still: calmMotion.matches, change: v => { kept.amount = S.amount = v; percent(); store.set('glitch', JSON.stringify(kept)); } });
 percent();
 $('sound').setAttribute('aria-pressed', sound); $('sound').onclick = () => { sound = !sound; $('sound').setAttribute('aria-pressed', sound); };
-$('home').onclick = home;
+
 // pinch or scroll to zoom
 let zoomT; const setZoom = z => { zoom = Math.min(5, Math.max(1, z)); $('note').textContent = zoom.toFixed(1) + '×'; clearTimeout(zoomT); zoomT = setTimeout(() => note ? say(...note) : say(null), 900); };
 const fingers = new Map(); let grip = 0, from = null;
@@ -315,22 +319,16 @@ view.onpointercancel = view.onpointerleave = e => { from = null; fingers.delete(
 view.onwheel = e => setZoom(zoom * Math.exp(-e.deltaY / 500));
 $('last').onclick = () => look(shots.length - 1); $('close').onclick = close;
 addEventListener('keydown', e => {
+  if (!$('about').hidden) { if (e.key === 'Escape') info(false); return; }
   if (!$('result').hidden) { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (e.key === 'Escape') close(); else if (k && shots[at + k] && e.target.id !== 'seek') look(at + k, k); return; }
   if (e.code === 'Space' && running && !stage && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); $('shutter').click(); } });
 $('save').onclick = save; $('discard').onclick = discard; $('confirm').onclick = erase;
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && (busy || (!ready && !broken))) watch(busy ? 6000 : 25000); // a sleeping phone may have lost the answer
-  if (document.hidden) { watch(0); if (recorder) recorder.stop(); } else if (running && !stage) { video.play().catch(() => {}); awake(); } });
+  if (document.hidden) { watch(0); if (recorder) recorder.stop(); } else if (running && !stage) { if (stream?.getVideoTracks()[0]?.readyState === 'ended') return camera(); video.play().catch(() => {}); awake(); } });
 navigator.serviceWorker?.register('./sw.js').catch(() => {});
 
-let cover = null;
-function showCover() {
-  if (cover) return;
-  const c = $('cover').cloneNode(); $('cover').replaceWith(c); // a closed WebGL canvas cannot be used again
-  try { cover = createCover(c); } catch (e) { console.error(e); $('intro').classList.add('plain'); if (e.message === 'WebGL2') { say('gl'); $('start').disabled = true; } }
-}
-$('more').onclick = () => { const h = $('about').hidden = !$('about').hidden; $('more').setAttribute('aria-expanded', !h); };
-startDetector(); lastShot(); setMode(1); setLang('en'); showCover(); requestAnimationFrame(loop);
+startDetector(); lastShot(); setMode(1); setLang(store.get('glitch-lang') === 'ja' ? 'ja' : 'en'); requestAnimationFrame(loop);
 
 // Development only: ?test=1 runs on a still picture that exists in preview builds.
-if (q.has('test')) { const i = new Image(); i.onload = () => { still = i; show('detector'); begin(); }; i.src = './test.jpg'; }
+if (q.has('test')) { show('detector'); const i = new Image(); i.onload = () => { still = i; begin(); }; i.src = './test.jpg'; } else camera();
