@@ -9,7 +9,8 @@ from yolox.models.network_blocks import SiLU
 
 URL = 'https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.pth'
 H, W = 640, 384
-data = urllib.request.urlopen(URL).read(); print('sha256', hashlib.sha256(data).hexdigest(), len(data))
+data = urllib.request.urlopen(URL).read()
+assert hashlib.sha256(data).hexdigest() == 'f55ded7181e1b0c13285c56e7790b8f0e8f8db590fe4edb37f0b7f345c913a30', 'the weights have changed'
 open('yolox_s.pth', 'wb').write(data)
 net = get_exp(None, 'yolox-s').get_model()
 net.load_state_dict(torch.load('yolox_s.pth', map_location='cpu', weights_only=False)['model']); net.eval()

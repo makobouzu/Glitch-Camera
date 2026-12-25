@@ -1,7 +1,7 @@
 name: Model
 on:
   push:
-    paths: ['ios/tools/**', '.github/workflows/model.yml']
+    paths: ['ios/tools/convert.py']
 permissions:
   contents: write
 jobs:
