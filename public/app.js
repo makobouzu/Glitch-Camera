@@ -178,7 +178,7 @@ async function startRecording() {
 }
 async function save() {
   const d = new Date(), p = n => String(n).padStart(2, '0');
-  const name = `erased_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${{ 'image/jpeg': 'jpg', 'video/mp4': 'mp4' }[blob.type] || 'webm'}`;
+  const name = `glitch_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${{ 'image/jpeg': 'jpg', 'video/mp4': 'mp4' }[blob.type] || 'webm'}`;
   const f = new File([blob], name, { type: blob.type });
   if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [f] })) {
     try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; }

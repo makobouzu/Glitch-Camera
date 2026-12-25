@@ -1,6 +1,6 @@
 # Glitch Camera
 
-https://erase-people.vercel.app
+https://glitch-camera.vercel.app
 
 https://github.com/makobouzu/Glitch-Camera
 
@@ -15,7 +15,7 @@ A camera that finds people and breaks only the rectangle around each of them. Ev
 
 Run: `npm install && npm run build && npm start` (the camera needs https or localhost).
 
-Embed: `<iframe src="https://erase-people.vercel.app" allow="camera; microphone; web-share">`
+Embed: `<iframe src="https://glitch-camera.vercel.app" allow="camera; microphone; web-share">`
 
 ## License
 
