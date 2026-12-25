@@ -7,65 +7,65 @@ float h1(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return
 `;
 // A rectangle lingers for a moment, so nobody blinks back for a single missed frame.
 const MASK = HEAD + `uniform sampler2D uMask,uPrev;void main(){o=vec4(max(texture(uMask,uv).r,texture(uPrev,uv).r*.72-.03),0,0,1);}`;
+// The scene without people, remembered. Alpha = how fresh the memory is.
+const BACK = HEAD + `uniform sampler2D uFrame,uM,uPrev;
+void main(){float m=texture(uM,uv).r;vec4 b=texture(uPrev,uv);vec3 f=texture(uFrame,uv).rgb;
+o=m<.12?vec4(mix(b.rgb,f,b.a<.02?1.:.6),1.):vec4(b.rgb,max(0.,b.a-.008));}`;
 // Colours of the surroundings, weighted; its mipmaps fill the hole.
 const HOLE = HEAD + `uniform sampler2D uFrame,uM;void main(){float w=1.-smoothstep(.08,.25,texture(uM,uv).r);o=vec4(texture(uFrame,uv).rgb*w,w);}`;
-const MASH = HEAD + `uniform sampler2D uFrame,uM,uHole;uniform float uNoise,uSize,uMix,uErase;uniform vec2 uRes;
+const MASH = HEAD + `uniform sampler2D uFrame,uM,uBack,uHole,uPrev;uniform float uNoise,uSize,uMix;uniform vec2 uRes;
 float M(vec2 p){return texture(uM,clamp(p,.001,.999)).r;}
+vec3 fill(vec2 p){vec3 c=vec3(.05);for(int l=8;l>=0;l--){vec4 s=textureLod(uHole,p,float(l));if(s.a>.02)c=mix(c,s.rgb/s.a,smoothstep(.02,.6,s.a));}return c;}
 // Nearest-ish point beside the person that is not a person.
 bool outside(vec2 p,float side,float r,out vec2 q){for(int i=0;i<9;i++){float d=(.03+.035*float(i)*(.6+r))*(i%2==0?side:-side);
 q=p+vec2(d,(r-.5)*.1);if(q.x>.01&&q.x<.99&&M(q)<.12)return true;}
 for(int i=0;i<4;i++){q=vec2(h1(vec3(p*91.,r+float(i))),clamp(p.y+(h1(vec3(p*57.,r-float(i)))-.5)*.5,.02,.98));if(M(q)<.12)return true;}return false;}
-vec4 layer(vec2 p,float n,float ratio,float seed){
- // uneven columns, each cut into uneven blocks
- float X=p.x*uAspect*n,cx=floor(X),w=1.;if(h1(vec3(floor(cx/3.),seed,1.))<.4){cx=floor(cx/3.)*3.;w=3.;}
- float rows=n*ratio*(.5+h1(vec3(cx,seed,2.))*1.3),Y=p.y*rows+h1(vec3(cx,seed,3.)),cy=floor(Y);
- float rate=1.5+9.*pow(h1(vec3(cx,cy,seed+4.)),3.),tk=floor(uTime*rate+h1(vec3(cy,cx,seed)));
- vec3 id=vec3(cx+seed*17.,cy,mod(tk,997.));
- vec2 a=vec2(cx/n/uAspect,(cy-h1(vec3(cx,seed,3.)))/rows),z=vec2(w/n/uAspect,1./rows),c=a+z*.5,f=(p-a)/z;
- float r=h1(id+7.),k=h1(id+11.);vec2 q;
- if(!outside(c,h1(id+13.)<.5?-1.:1.,r,q))return vec4(0);
- vec2 px=floor((p-c)*uRes/mix(1.,5.,uSize*k))*mix(1.,5.,uSize*k)/uRes,s;vec3 col;
- if(k<.62){s=vec2(q.x+px.x*(1.+2.*r),q.y+floor(f.y*2.)*.006);s=M(s)<.12?s:q;col=texture(uFrame,clamp(s,0.,1.)).rgb;}      // dragged downwards
- else if(k<.86){s=q+px;s=M(s)<.2?s:q;col=texture(uFrame,clamp(s,0.,1.)).rgb;}                                  // a piece of the street
- else if(k<.95){col=texture(uFrame,clamp(vec2(q.x,q.y+px.y),0.,1.)).rgb;}                                      // dragged sideways
- else col=textureLod(uHole,q,3.).rgb/max(.05,textureLod(uHole,q,3.).a);
- float l=dot(col,vec3(.3,.59,.11));col=mix(vec3(l),col,1.25)*(.72+.6*h1(id+17.));                              // harsher than the source
- float bars=h1(vec3(floor(p.x*uRes.x/2.),id.x,id.z));col*=mix(1.,.55+.9*bars,.5*step(.6,h1(id+19.)));
- vec2 e=min(f,1.-f)*z*uRes;if(min(e.x,e.y)<1.5&&h1(id+23.)>.9)col=h1(id+29.)>.5?col*1.7+.12:col*.25;
- return vec4(clamp(col,0.,1.),(.35+.65*h1(id+31.))*step(h1(id+37.),.25+uNoise*.75));}
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
-float vn(float x,float s){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(vec3(i,s,1.)),h1(vec3(i+1.,s,1.)),f);}
-float env(float y){return smoothstep(.38,.72,vn(y*3.1+uTime*.45,3.));}
-// the body melts sideways, in slow bands
-float wave(vec2 p){float k=mix(1.7,.6,uSize);
- return ((vn(p.y*14.*k+uTime*.9+p.x*1.6,5.)-.5)*1.5+(vn(p.y*33.*k-uTime*1.4+p.x*3.,6.)-.5)*.55)*(env(p.y)*.13+.012)*uNoise/max(uAspect,.56);}
-void main(){vec3 fr=texture(uFrame,uv).rgb;float tk=mod(floor(uTime*10.),911.);
- vec2 p=uv+vec2(wave(uv),0.);float tb=floor(uv.y*28.);
- if(h1(vec3(tb,floor(uTime*2.5),2.))>1.-.16*uNoise)p.x+=(h1(vec3(tb,tk,3.))-.5)*.2*uNoise;
- // not in a rectangle: the camera, unchanged
- if(M(uv)<.5){o=vec4(fr,1);return;}
- // the body itself: silver, hard, grainy
- float l=smoothstep(.02,.86,lum(texture(uFrame,p).rgb));
- l=mix(l,smoothstep(.02,.86,lum(texture(uFrame,p+vec2(wave(p)*.8,.004)).rgb)),.25*env(uv.y));
- l+=(h1(vec3(floor(gl_FragCoord.xy/1.5),tk))-.5)*(.06+.2*l);
- // eaten away by the surroundings
- float n=mix(30.,8.,uSize);vec4 l2=layer(p,n*1.3,.3,2.),l3=layer(p,n*4.5,.1,3.);
- l=mix(l,lum(l2.rgb),l2.a*step(h1(vec3(floor(p.x*n*1.3),floor(p.y*5.),7.)),uErase));l=mix(l,lum(l3.rgb),l3.a*uErase*.8);
- vec3 c=vec3(l);
- // one line held and dragged down
- float hy=uv.y*5.+vn(floor(uTime*.8),41.)*3.,hb=floor(hy);
- if(h1(vec3(hb,floor(uTime*.9),42.))>1.-.34*uNoise){float cx=floor(uv.x*uRes.x/2.),r=h1(vec3(cx,hb,43.))*.55+h1(vec3(floor(cx/4.),hb,44.))*.6;
-  float held=lum(texture(uFrame,vec2(uv.x+(r-.5)*.03,uv.y+(1.-fract(hy))/5.)).rgb);c=mix(c,vec3(pow(r,1.8)*(.3+1.5*held)),.9);}
- // white dropouts
- float ln=floor(uv.y*uRes.y/2.5),hl=h1(vec3(ln,floor(uTime*5.),11.));
- if(hl>1.-(.012+.05*smoothstep(.4,.8,vn(uv.y*6.-uTime*.2,12.)))*uNoise*1.6&&vn(uv.x*9./max(uAspect,.5)*uAspect+hl*90.,13.)>.42)c=vec3(.7+.3*h1(vec3(floor(uv.x*uRes.x/3.),ln,1.)));
- // corrupted colour in small blocks
- float cy=floor(uv.y*24.+vn(floor(uTime*1.7),51.)*5.);
- if(h1(vec3(cy,floor(uTime*1.7),52.))>1.-.26*uNoise){float s=mix(4.,11.,uSize);vec2 q=floor(gl_FragCoord.xy/vec2(s,s*.6));
-  float cl=vn(uv.x*uAspect*11.+cy*7.+floor(uTime*2.),53.),r=h1(vec3(q,tk)),g=h1(vec3(floor(q/vec2(4.,2.)),floor(uTime*5.)));
-  if(r<cl*1.4-.15){vec3 z=vec3(step(.45,h1(vec3(g*91.,1.,2.))),step(.62,h1(vec3(g*57.,3.,4.))),step(.5,h1(vec3(g*33.,5.,6.))));
-   c=mix(z,vec3(step(.5,r)),step(.8,h1(vec3(q,3.))))*(.25+.85*h1(vec3(q,9.)));}}
- o=vec4(mix(fr,clamp(c,0.,1.),uMix),1);}`;
+float g01(float x){return smoothstep(0.,.8,x);}
+vec3 soft(vec2 q,float l){vec4 s=textureLod(uHole,q,l);return s.a>.05?s.rgb/s.a:fill(q);}
+// One sheet of panels: broad, soft planes of the surrounding colours, stacked like shelves.
+vec4 panels(vec2 p,float n,float seed){
+ float X=p.x*uAspect*n+h1(vec3(seed,1.,2.)),cx=floor(X),w=1.;if(h1(vec3(floor(cx/2.),seed,1.))<.35){cx=floor(cx/2.)*2.;w=2.;}
+ float rows=n*(.45+.5*h1(vec3(cx,seed,2.))),off=h1(vec3(cx,seed,3.)),Y=p.y*rows+off,cy=floor(Y);
+ float tk=floor(uTime*(1.2+3.*h1(vec3(cx,cy,seed)))+h1(vec3(cy,cx,seed)));vec3 id=vec3(cx+seed*17.,cy,mod(tk,997.));
+ vec2 a=vec2((cx-h1(vec3(seed,1.,2.)))/n/uAspect,(cy-off)/rows),z=vec2(w/n/uAspect,1./rows),c=a+z*.5,f=(p-a)/z;
+ float r=h1(id+7.),k=h1(id+11.);vec2 q;if(!outside(c,h1(id+13.)<.5?-1.:1.,r,q))return vec4(0);
+ float dx=p.x-c.x;
+ // the plane itself: a wet gradient between two nearby colours
+ float up=h1(id+5.);up=up>.45?(up-.45)*.75:0.; // colour of the signs runs down
+ vec3 A=soft(vec2(q.x+dx*.5,min(.98,q.y+up)),2.5),B=soft(vec2(q.x-dx*.4,q.y+(r-.5)*.2),3.8),col=mix(A,B,smoothstep(.1,.9,f.y+.35*(h1(id+3.)-.5)));
+ col*=.66+.5*h1(id+17.);float hu=h1(id+41.);col*=mix(vec3(1),hu<.4?vec3(1.05,1.03,.70):hu<.65?vec3(.80,.98,1.12):hu<.8?vec3(.86,1.06,.88):vec3(1.1,.93,.86),.85);
+ float al=.45+.5*h1(id+31.);vec2 e=min(f,1.-f)*z*uRes;
+ // some hold a sharp piece, stretched downwards
+ if(k<.24*g01(uNoise)+.02){vec2 s=vec2(q.x+dx,q.y+(p.y-c.y)*.16);if(M(s)<.12){col=mix(col,texture(uFrame,s).rgb,.85);al=max(al,.8);}}
+ // some hold fine upright bars
+ else if(k<.48*g01(uNoise)){float px=floor(p.x*uRes.x/mix(1.5,3.,uSize)),b=h1(vec3(px,id.x,id.y)),b2=h1(vec3(floor(px/3.),id.y,id.x));
+  float in1=step(.10,f.x)*step(f.x,.9)*step(.12,f.y)*step(f.y,.86);vec3 s=texture(uFrame,clamp(vec2(q.x+(b-.5)*.05,q.y),0.,1.)).rgb;
+  col=mix(col,mix(col*.35,s*1.25+.05,step(.5,b*.6+b2*.4)),in1*(.35+.5*h1(id+19.)));al=max(al,.7);}
+ // shelves and posts: thin light or dark edges
+ vec3 hi=soft(vec2(q.x,q.y+.12),1.5)*1.25+.10;float lw=1.+2.5*h1(id+23.);
+ if(e.y<lw&&f.y<.5&&h1(id+25.)<.45)col=mix(col,h1(id+29.)>.45?hi:col*.25,.8);
+ if(e.x<lw*.8&&f.x<.5&&h1(id+27.)<.28)col=mix(col,h1(id+33.)>.4?hi*1.1:col*.3,.75);
+ float sf=uRes.y/720.;al*=smoothstep(0.,mix(2.,12.,h1(id+35.))*sf,e.x+.5)*smoothstep(0.,mix(1.,9.,h1(id+37.))*sf,e.y+1.);
+ return vec4(clamp(col,0.,1.),al);}
+void main(){vec3 fr=texture(uFrame,uv).rgb;
+ if(M(uv)<.5){o=vec4(fr,1);return;} // not in a rectangle: the camera, unchanged
+ float edge=smoothstep(.42,.80,1.-textureLod(uHole,uv,1.6).a);
+ vec2 p=uv+vec2(sin(uv.y*61.+uTime)*.0012+sin(uv.y*23.-uTime*.7)*.0016,sin(uv.x*47.+uTime*.6)*.0014)/vec2(uAspect,1.);
+ vec4 b=texture(uBack,uv);vec3 c=mix(fill(uv),b.rgb,smoothstep(.0,.9,b.a)*.55);
+ float n=mix(26.,8.,uSize),g=smoothstep(0.,.3,uNoise);
+ vec4 l=panels(p,n*.55,1.);c=mix(c,l.rgb,l.a*g);
+ l=panels(p,n*.95,2.);c=mix(c,l.rgb,l.a*g*.85);
+ l=panels(p,n*1.6,3.);c=mix(c,l.rgb,l.a*step(h1(vec3(floor(uv*n*1.1),floor(uTime*1.3))),.38*uNoise));
+ // light running down in threads
+ float tx=floor(uv.x*uRes.x/2.),t1=h1(vec3(tx,floor(uTime*4.),61.)),ty=floor(uv.y*n*1.5+3.*h1(vec3(floor(tx/5.),62.,1.)));
+ vec2 q;if(t1>1.-.34*uNoise&&outside(vec2(uv.x,(ty+.5)/n/1.5),t1>.93?1.:-1.,h1(vec3(tx,63.,1.)),q)){vec3 s=texture(uFrame,q).rgb;c=mix(c,s,.75*smoothstep(.35,.85,lum(s))*step(.35,h1(vec3(tx,ty,64.))));}
+ // long posts through several shelves
+ float pc=floor(uv.x*uAspect*n*2.6),pr=h1(vec3(pc,floor(uTime*1.1),71.));vec2 pf=vec2(fract(uv.x*uAspect*n*2.6)*uRes.y/(n*2.6),uv.y);
+ float py=h1(vec3(pc,floor(uv.y*n*.35),floor(uTime*1.1)));if(pr>1.-.3*uNoise&&py>.35&&pf.x<1.5+2.*pr){vec2 s=vec2(uv.x,uv.y);if(outside(vec2(uv.x,(floor(uv.y*n*.35)+.5)/n/.35),pr>.9?1.:-1.,py,s))c=mix(c,soft(s,1.)*1.2+.06,.6);}
+ // wet edges: the last picture stays a little
+ vec3 pv=(texture(uPrev,uv+vec2(.0022/uAspect,.001)).rgb+texture(uPrev,uv-vec2(.0022/uAspect,0.)).rgb)*.5;c=mix(c,pv,.45*edge);
+ o=vec4(mix(fr,clamp(c,0.,1.),uMix*edge),1);}`;
 const GRADE = HEAD + `uniform sampler2D uC,uM,uFrame;uniform int uLook;uniform float uBars,uShow;uniform vec2 uRes;
 float L(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 vec3 S(vec3 c,float k){return mix(vec3(L(c)),c,k);}
@@ -103,7 +103,7 @@ export function createRenderer(canvas) {
     }
     return { p, u };
   };
-  const P = { mask: prog(MASK), hole: prog(HOLE), mash: prog(MASH), grade: prog(GRADE) };
+  const P = { mask: prog(MASK), back: prog(BACK), hole: prog(HOLE), mash: prog(MASH), grade: prog(GRADE) };
   const tex = () => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -121,7 +121,7 @@ export function createRenderer(canvas) {
   const frame = tex(), rawMask = tex();
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1));
   gl.bindVertexArray(gl.createVertexArray());
-  let T = {}, W = 0, H = 0;
+  let T = {}, W = 0, H = 0, blind = true;
 
   const draw = (pr, to, un) => {
     gl.useProgram(pr.p); gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null);
@@ -146,7 +146,7 @@ export function createRenderer(canvas) {
       for (const v of Object.values(T).flat()) free(v);
       canvas.width = W = w; canvas.height = H = h;
       const q = (d, m) => target(Math.max(1, w / d | 0), Math.max(1, h / d | 0), m);
-      T = { m: [q(2), q(2)], hole: [q(4, true)], c: [q(1, true), q(1, true)] };
+      T = { m: [q(2), q(2)], b: [q(2), q(2)], hole: [q(4, true)], c: [q(1, true), q(1, true)] };
     },
     setFrame(src) {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, frame);
@@ -154,6 +154,9 @@ export function createRenderer(canvas) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
     },
     setMask(data, w, h) {
+      // the first real mask: forget the background seen so far, people were still in it
+      if (w < 2) blind = true;
+      else if (blind && T.b) { blind = false; for (const x of T.b) { gl.bindFramebuffer(gl.FRAMEBUFFER, x.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } }
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, rawMask);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, data);
@@ -162,8 +165,9 @@ export function createRenderer(canvas) {
       const c = { uAspect: W / H, uTime: s.time, uRes: [W, H] };
       draw(P.mask, T.m[1], { ...c, uMask: rawMask, uPrev: T.m[0].t }); swap('m');
       const uM = T.m[0].t;
+      draw(P.back, T.b[1], { ...c, uFrame: frame, uM, uPrev: T.b[0].t }); swap('b');
       draw(P.hole, T.hole[0], { ...c, uFrame: frame, uM }); mip(T.hole[0]);
-      draw(P.mash, T.c[1], { ...c, uFrame: frame, uM, uHole: T.hole[0].t, uNoise: s.noise, uSize: s.size, uMix: s.mix, uErase: s.erase }); swap('c');
+      draw(P.mash, T.c[1], { ...c, uFrame: frame, uM, uBack: T.b[0].t, uHole: T.hole[0].t, uPrev: T.c[0].t, uNoise: s.noise, uSize: s.size, uMix: s.mix }); swap('c');
       mip(T.c[0]);
       draw(P.grade, null, { ...c, uC: T.c[0].t, uM, uFrame: frame, uLook: s.look, uBars: +s.bars, uShow: +s.mask });
     },

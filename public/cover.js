@@ -1,154 +1,55 @@
-// The cover: walking figures modelled in a shader once, then warped, torn and corrupted like a damaged tape.
-const VS = `#version 300 es
-out vec2 uv;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);uv=p*.5+.5;gl_Position=vec4(p,0,1);}`;
-const HEAD = `#version 300 es
-precision highp float;in vec2 uv;out vec4 o;uniform vec2 uRes;uniform float uTime;
-float h1(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
-float vn(float x,float s){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(vec3(i,s,1.)),h1(vec3(i+1.,s,1.)),f);}
-`;
-const FIGURE = HEAD + `
-float sm(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
-float cap(vec3 p,vec3 a,vec3 b,float r,float q){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-mix(r,q,h);}
-float ell(vec3 p,vec3 r){float k=length(p/r);return k*(k-1.)/length(p/(r*r));}
-mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
-// one person, 1.75 tall, feet at 0; g = stride
-float body(vec3 p,float g){
- p.x+=.03*sin(p.y*2.);
- float d=ell(p-vec3(.02,1.60,.03),vec3(.082,.115,.098));
- d=sm(d,ell(p-vec3(.02,1.535,.075),vec3(.052,.06,.05)),.05);
- d=sm(d,cap(p,vec3(.015,1.40,-.01),vec3(.02,1.52,.01),.056,.05),.05);
- d=sm(d,ell(p-vec3(0,1.26,0.),vec3(.175,.17,.112)),.09);
- d=sm(d,cap(p,vec3(-.15,1.375,0),vec3(.16,1.375,0),.058,.058),.08);
- d=sm(d,ell(p-vec3(0,1.05,.01),vec3(.128,.17,.092)),.1);
- d=sm(d,ell(p-vec3(0,.90,-.01),vec3(.158,.12,.115)),.1);
- vec3 kl=vec3(-.095,.50,.20*g+.05),kr=vec3(.095,.50,-.10*g+.04);
- d=sm(d,cap(p,vec3(-.085,.86,0),kl,.088,.058),.06);d=sm(d,cap(p,vec3(.085,.86,0),kr,.088,.058),.06);
- vec3 fl=vec3(-.10,.07,.30*g),fr=vec3(.10,.12,-.42*g);
- d=sm(d,cap(p,kl,fl,.056,.034),.04);d=sm(d,cap(p,kr,fr,.056,.034),.04);
- d=sm(d,cap(p,fl,fl+vec3(-.01,-.035,.14),.036,.026),.03);d=sm(d,cap(p,fr,fr+vec3(.01,-.07,.10),.036,.026),.03);
- vec3 el=vec3(-.25,1.10,-.14*g),er=vec3(.26,1.11,.10*g);
- d=sm(d,cap(p,vec3(-.185,1.36,0),el,.048,.038),.05);d=sm(d,cap(p,vec3(.19,1.36,0),er,.048,.038),.05);
- d=sm(d,cap(p,el,vec3(-.23,.88,.02),.037,.026),.03);d=sm(d,cap(p,er,vec3(.20,.93,.30*g),.037,.026),.03);
- // cloth from chest to knee
- float a=atan(p.x,p.z),y=p.y,sk=mix(.225,.15,smoothstep(.45,1.15,y));
- float fold=sin(a*9.+y*6.+2.*sin(y*5.))*.012+sin(a*17.-y*9.)*.006;
- float cl=(length(p.xz*vec2(1.,1.18)-vec2(.0,.03*g*(1.-y)))-sk-fold)*.6;cl=max(cl,max(.52+.05*sin(a*3.)-y,y-1.18-.05*sin(a*2.)));
- return sm(d,cl,.05);}
-float map(vec3 p,out float id){
- vec3 q=p-vec3(-.10,0.,0.);q.xz=rot(-.55)*q.xz;float d=body(q,1.);id=0.;
- q=p-vec3(.50,.06,-.75);q.xz=rot(.5)*q.xz;q.x=-q.x;float e=body(q,.8);if(e<d){d=e;id=1.;}
- q=p-vec3(-.82,.10,-1.7);q.xz=rot(2.6)*q.xz;e=body(q,-.9);if(e<d){d=e;id=2.;}
- return d;}
-void main(){vec2 p=(uv-.5)*vec2(uRes.x/uRes.y,1.);
- float wide=max(1.,uRes.x/uRes.y*1.1);
- vec3 ro=vec3(0,1.02,4.6),rd=normalize(vec3(p.x+(wide>1.05?-.22:0.),p.y-.03,-2.35));float t=2.6,id;bool hit=false;
- for(int i=0;i<90;i++){float d=map(ro+rd*t,id);if(d<.0012){hit=true;break;}t+=d*.8;if(t>8.)break;}
- if(!hit){o=vec4(0);return;}
- vec3 s=ro+rd*t;vec2 e=vec2(.0018,0);float x;
- vec3 n=normalize(vec3(map(s+e.xyy,x)-map(s-e.xyy,x),map(s+e.yxy,x)-map(s-e.yxy,x),map(s+e.yyx,x)-map(s-e.yyx,x)));
- vec3 L=normalize(vec3(.75,.75,.45));float sh=1.,k=.03;
- for(int i=0;i<22;i++){float d=map(s+n*.006+L*k,x);sh=min(sh,9.*d/k);k+=clamp(d,.02,.12);if(sh<.02)break;}
- float dif=max(dot(n,L),0.)*clamp(sh,0.,1.),rim=pow(1.-max(dot(n,-rd),0.),3.);
- float ao=clamp(map(s+n*.07,x)/.07,0.,1.);
- float l=.05+.92*dif*(.5+.5*ao)+.42*rim*ao+.16*ao*max(dot(n,normalize(vec3(-.8,.1,.4))),0.);
- l*=id<.5?1.:id<1.5?.62:.4;o=vec4(vec3(pow(l,.85)),1.);}`;
-const TAPE = HEAD + `uniform sampler2D uFig,uText;
-float env(float y,float t){return smoothstep(.45,.8,vn(y*2.6+t*.5,3.));}
-float wave(vec2 p,float t){float e=env(p.y,t);
- return ((vn(p.y*13.+t*.9+p.x*1.6,5.)-.5)*1.5+(vn(p.y*31.-t*1.3+p.x*3.,6.)-.5)*.55)*(e*.21+.012);}
-void main(){float t=uTime,asp=uRes.x/uRes.y;float f12=floor(t*9.);
- vec2 k=vec2(min(1.,1./asp),1.);
- float ln=floor(uv.y*uRes.y/2.);
- // figures
- float dx=wave(uv,t)*k.x;float tb=floor(uv.y*26.);if(h1(vec3(tb,floor(t*2.),2.))>.9)dx+=(h1(vec3(tb,f12,3.))-.5)*.16*k.x;
- float l=texture(uFig,uv+vec2(dx,0)).r;
- l+=texture(uFig,uv+vec2(dx*1.7+.03*k.x,.004)).r*.22*env(uv.y,t);
- l=smoothstep(0.,.92,l);
- l+=(h1(vec3(gl_FragCoord.xy,mod(f12*2.,97.)))-.5)*(.05+.20*l);
- // dust on black
- l+=.05*vn(uv.x*9.+vn(uv.y*7.,8.)*4.,9.);
- // bottom: the picture held on one line and dragged down
- float edge=.165+.012*step(.5,h1(vec3(floor(uv.x*uRes.x/7.),2.,floor(t*3.))));
- if(uv.y<edge){float cx=floor(uv.x*uRes.x/2.);float b=h1(vec3(floor(cx/3.),4.,floor(t*.6)))*.6+h1(vec3(cx,5.,floor(t*.6)))*.5;
-  float held=texture(uFig,vec2(uv.x,.27)).r;b=pow(b,2.2)*(.35+1.1*held+.5*vn(uv.x*6.+t*.2,4.));l=mix(l*.15,b,.92);
-  if(uv.y>edge-.018&&h1(vec3(floor(gl_FragCoord.xy/vec2(5.,3.)),f12))>.8)l=1.;}
- // white dropouts
- float hl=h1(vec3(ln,floor(t*4.),11.));float near=smoothstep(.35,.8,vn(uv.y*5.-t*.15,12.));
- if(hl>.992-.05*near){float s=vn(uv.x*7./k.x+hl*90.,13.);l=max(l,smoothstep(.62,.72,s)*(.45+.55*h1(vec3(floor(uv.x*uRes.x/3.),ln,1.))));}
- vec3 c=vec3(clamp(l,0.,1.));
- // letters: legible, but melting on their edges
- float tw=(vn(uv.y*24.+t*.8,21.)-.5)*.05*k.x*(.12+env(uv.y+.17,t*.8+3.));
- vec2 q=uv+vec2(tw,0);if(h1(vec3(floor(uv.y*60.),floor(t*3.),22.))>.955)q.x+=(h1(vec3(floor(uv.y*60.),f12,23.))-.5)*.09*k.x;
- float tx=texture(uText,q).r;c=mix(c,vec3(1),tx);
- // corrupted colour: bands of small blocks
- for(int i=0;i<4;i++){float fi=float(i);float y0=i==0?.955:i==1?.875:i==2?.045:h1(vec3(floor(t*.7),fi,31.))*.7+.15,th=i==0?.022:i==1?.010:i==2?.045:.007;
-  float bx=i==1?4.:7.;vec2 b=floor(gl_FragCoord.xy/vec2(bx,bx*.6));
-  float ins=step(abs(uv.y-y0-(h1(vec3(floor(b.x/6.),fi,floor(t*2.)))-.5)*th*(i==2?1.4:.5)),th);
-  float cl=vn(uv.x*6./k.x+fi*17.+floor(t*1.5)*.7,32.);float r=h1(vec3(b,f12+fi*13.)),g=h1(vec3(floor(b/vec2(5.,2.)),floor(t*4.)+fi*7.));
-  if(ins*step(r,cl*1.25-.12)>.5){vec3 z=vec3(step(.45,h1(vec3(g*91.,1.,2.))),step(.62,h1(vec3(g*57.,3.,4.))),step(.5,h1(vec3(g*33.,5.,6.))));
-   z=mix(z,vec3(step(.5,r)),step(.8,h1(vec3(b,3.))));c=mix(z*(.25+.85*h1(vec3(b,9.))),c,.12);}}
- c*=.93+.07*step(.5,fract(gl_FragCoord.y/3.));
- o=vec4(c,1);}`;
+// The cover: a frame of the artist's own video "人を消す実験" (2021), with the camera's glitch running on the people in it.
+import { createRenderer } from './render.js';
+
+const IMAGE = 'cover.jpg', FOCUS = [.70, .5]; // the point that stays in view on narrow screens
+const PEOPLE = [[.612, .40, .692, .865], [.684, .385, .770, .955], [.764, .40, .850, .87], [.512, .47, .546, .59]]; // x0 y0 x1 y1
 
 export function createCover(canvas) {
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
-  if (!gl) return null;
-  const prog = fs => {
-    const p = gl.createProgram();
-    for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
-      const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
-      gl.attachShader(p, sh);
-    }
-    gl.linkProgram(p); return p;
-  };
-  const figure = prog(FIGURE), tape = prog(TAPE), fig = gl.createTexture(), txt = gl.createTexture(), fb = gl.createFramebuffer();
-  for (const t of [fig, txt]) {
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  }
-  gl.bindVertexArray(gl.createVertexArray());
-  const set = (p, n, ...v) => { const l = gl.getUniformLocation(p, n); if (l) gl['uniform' + v.length + 'f'](l, ...v); };
-  const still = matchMedia('(prefers-reduced-motion:reduce)');
-  let W = 0, H = 0, last = -1e9, on = true;
+  const R = createRenderer(canvas), still = matchMedia('(prefers-reduced-motion:reduce)');
+  let W = 0, H = 0, place = null, last = -1e9, beat = -1, time = 3, on = true;
 
-  function letters() {
-    const c = document.createElement('canvas'), x = c.getContext('2d'), k = Math.min(2, 1600 / Math.max(W, H)); c.width = W * k; c.height = H * k; x.scale(k, k);
-    x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.fillStyle = '#fff'; x.textBaseline = 'alphabetic'; x.textAlign = 'center';
-    const tall = H > W, word = 'GLITCHCAMERA';
-    // [column, row] on a loose grid; reads left to right, top to bottom
-    const at = tall
-      ? [[.17, .20], [.47, .165], [.79, .215], [.24, .335], [.55, .355], [.85, .32], [.14, .49], [.46, .515], [.78, .475], [.23, .645], [.54, .665], [.84, .63]]
-      : [[.07, .30], [.155, .25], [.235, .32], [.32, .27], [.41, .33], [.50, .28], [.09, .58], [.18, .63], [.285, .57], [.38, .62], [.46, .56], [.55, .61]];
-    const s = tall ? Math.min(W * .235, H * .135) : Math.min(H * .25, W * .11);
-    x.font = `700 ${s}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
-    at.forEach(([a, b], i) => x.fillText(word[i], a * W, b * H + s * .36));
-    gl.bindTexture(gl.TEXTURE_2D, txt); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  function title(x) {
+    const tall = H > W, room = tall ? W * .90 : W * .47, left = tall ? W * .05 : W * .045;
+    x.fillStyle = '#f5f5f5'; x.font = '700 100px "Helvetica Neue", Helvetica, Arial, sans-serif';
+    // two plain lines, each set to the full width
+    let y = tall ? H * .085 : H * .24;
+    for (const word of ['Glitch', 'Camera']) {
+      const m = x.measureText(word), k = Math.min(room / (m.actualBoundingBoxRight + m.actualBoundingBoxLeft), H * (tall ? .17 : .30) / 74);
+      x.save(); x.translate(left, y + 73 * k); x.scale(k, k); x.fillText(word, m.actualBoundingBoxLeft, 0); x.restore(); y += 73 * k + (tall ? H * .018 : H * .035);
+    }
   }
   function size() {
-    const d = Math.min(devicePixelRatio || 1, 2), k = Math.min(d, 1300 / Math.max(innerWidth, innerHeight));
+    const k = Math.min(devicePixelRatio || 1, 2, 1200 / Math.max(innerWidth, innerHeight));
     const w = Math.round(innerWidth * k), h = Math.round(innerHeight * k);
-    if (w === W && h === H) return false;
-    canvas.width = W = w; canvas.height = H = h; letters();
-    const a = Math.min(1, 900 / Math.max(W, H)), fw = Math.round(W * a), fh = Math.round(H * a);
-    gl.bindTexture(gl.TEXTURE_2D, fig); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, fw, fh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fig, 0);
-    gl.viewport(0, 0, fw, fh); gl.useProgram(figure); set(figure, 'uRes', fw, fh); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    return true;
+    if (w === W && h === H) return;
+    W = w; H = h; const iw = image.naturalWidth, ih = image.naturalHeight, s = Math.max(w / iw, h / ih), dw = iw * s, dh = ih * s;
+    place = [Math.min(0, Math.max(w - dw, w * (w > h ? .62 : .5) - dw * FOCUS[0])), Math.min(0, Math.max(h - dh, h * .5 - dh * FOCUS[1])), dw, dh];
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w; c.height = h;
+    x.drawImage(image, ...place); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, 0, w, h);
+    title(x); R.resize(w, h); R.setFrame(c); beat = -1;
   }
-  function frame(t) {
+  // rectangles as the detector would give them, twitching a little; one more strays over the title
+  function find() {
+    const w = W >> 1, h = H >> 1, m = new Uint8Array(w * h), a = W / H, j = n => (Math.random() - .5) * n;
+    const put = (cx, cy, hx, hy) => {
+      const x0 = Math.max(0, Math.round((cx - hx) * w)), x1 = Math.min(w, Math.round((cx + hx) * w));
+      for (let y = Math.max(0, Math.round((cy - hy) * h)); y < Math.min(h, (cy + hy) * h); y++) if (x1 > x0) m.fill(255, y * w + x0, y * w + x1);
+    };
+    const [px, py, dw, dh] = place;
+    for (const [x0, y0, x1, y1] of PEOPLE) put((px + (x0 + x1) / 2 * dw) / W + j(.005), (py + (y0 + y1) / 2 * dh) / H + j(.005), ((x1 - x0) / 2 + j(.006)) * dw / W, ((y1 - y0) / 2 + j(.01)) * dh / H);
+    const n = Math.floor(beat / 9), r = k => { const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+    if (r(1) > .25) a > 1 ? put(.08 + .38 * r(2), .3 + .28 * r(3), .035, .13) : put(.12 + .76 * r(2), .12 + .16 * r(3), .075, .05);
+    R.setMask(m, w, h);
+  }
+  function draw(t) {
     if (!on) return;
-    requestAnimationFrame(frame);
-    if (t - last < 40) return;
-    last = t; if (!size() && still.matches) return;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(tape);
-    set(tape, 'uRes', W, H); set(tape, 'uTime', still.matches ? 4 : t / 1000 % 600);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fig); gl.uniform1i(gl.getUniformLocation(tape, 'uFig'), 0);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, txt); gl.uniform1i(gl.getUniformLocation(tape, 'uText'), 1);
-    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0);
+    requestAnimationFrame(draw);
+    if (t - last < 40 || (still.matches && beat >= 0 && W === Math.round(innerWidth * Math.min(devicePixelRatio || 1, 2, 1200 / Math.max(innerWidth, innerHeight))))) return;
+    time += Math.min(.1, (t - last) / 1000); last = t;
+    try { size(); } catch (e) { console.error(e); on = false; canvas.closest('main').classList.add('plain'); return; } // the title alone, in type
+    const b = Math.floor(time * 4); if (b !== beat) { beat = b; find(); }
+    R.render({ time, noise: .8, size: .5, mix: 1, look: 0, bars: false, mask: false });
   }
-  requestAnimationFrame(frame);
-  return { play(v) { if (v && !on) { on = true; requestAnimationFrame(frame); } else on = v; } };
+  const image = new Image(); image.onload = () => requestAnimationFrame(draw); image.onerror = () => { on = false; canvas.closest('main').classList.add('plain'); }; image.src = IMAGE;
+  return { play(v) { if (v && !on && image.naturalWidth) { on = true; requestAnimationFrame(draw); } else on = v; } };
 }

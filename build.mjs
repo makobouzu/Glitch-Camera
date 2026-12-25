@@ -31,7 +31,7 @@ for (const f of await readdir(dist)) {
 // AGPL-3.0: visitors can download exactly the source this page was built from.
 if (!existsSync('LICENSE')) await get('https://raw.githubusercontent.com/ultralytics/ultralytics/v8.3.0/LICENSE', 'LICENSE');
 if (!(await readFile('LICENSE', 'utf8')).includes('GNU AFFERO GENERAL PUBLIC LICENSE')) throw new Error('LICENSE is not the AGPL');
-const code = ['app.js', 'detector.js', 'render.js', 'cover.js', 'sw.js', 'index.html', 'style.css', 'icon.png', 'manifest.webmanifest'].map(f => 'public/' + f);
+const code = ['app.js', 'detector.js', 'render.js', 'cover.js', 'cover.jpg', 'sw.js', 'index.html', 'style.css', 'icon.png', 'manifest.webmanifest'].map(f => 'public/' + f);
 execFileSync('tar', ['czf', 'public/source.tar.gz', 'LICENSE', 'README.md', 'package.json', 'build.mjs', 'vercel.json', ...code]);
 
 if (process.env.VERCEL_ENV !== 'production')

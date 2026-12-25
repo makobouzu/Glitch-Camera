@@ -8,7 +8,7 @@ A camera that finds people and breaks only the rectangle around each of them. Ev
 
 - `public/detector.js` detection worker (YOLO11n-seg, ONNX Runtime Web, WebGPU with WASM fallback)
 - `public/render.js` glitch and color grading shaders (WebGL2)
-- `public/cover.js` the cover
+- `public/cover.js`, `public/cover.jpg` the cover: a frame of the video 人を消す実験 (makobouzu, 2021) with the same glitch running on it
 - `public/app.js` camera, video files, recording, UI
 - `public/sw.js` keeps the model on the device
 - `build.mjs` downloads the model, copies ONNX Runtime and packs the source archive
