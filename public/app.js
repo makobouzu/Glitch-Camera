@@ -18,7 +18,7 @@ let lang = 'en', note = null;
 const say = (k, a) => { note = k && [k, a]; const v = k ? TEXT[lang][k] : ''; $('note').textContent = typeof v === 'function' ? v(a) : v; };
 
 // ---- state
-const S = { noise: .85, size: .45, amount: .6, look: 0, time: 0 };
+const S = { noise: .85, size: .45, amount: .6, look: 1, time: 0 };
 const video = $('src'), view = $('view');
 const flicker = createFlicker(), movie = () => document.body.classList.contains('movie');
 let zoom = 1, sound = true, broken = false, retries = 0, lonely = 0;
@@ -266,10 +266,11 @@ function setLang(l) {
   if (note) say(...note);
   paint();
 }
+const picked = store.get('glitch-look'); if (/^[0-3]$/.test(picked || '')) S.look = +picked; // Neon until another color is chosen
 TEXT.en.looks.forEach((_, i) => {
   const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === S.look);
   b.append(document.createElement('canvas'), document.createElement('span'));
-  b.onclick = () => { S.look = i; $('color').classList.toggle('set', i > 0); [...$('looks').children].forEach((e, j) => e.setAttribute('aria-checked', i === j)); };
+  b.onclick = () => { S.look = i; store.set('glitch-look', i); [...$('looks').children].forEach((e, j) => e.setAttribute('aria-checked', i === j)); };
   $('looks').append(b);
 });
 [...$('lang').children].forEach(b => b.onclick = () => { setLang(b.lang); store.set('glitch-lang', b.lang); });
