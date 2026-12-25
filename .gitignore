@@ -9,3 +9,6 @@ public/source.tar.gz
 ios/build
 xcuserdata
 .DS_Store
+ios/tools/YOLOX
+ios/tools/*.pth
+ios/tools/log.txt
