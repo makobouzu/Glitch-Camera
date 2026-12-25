@@ -9,60 +9,106 @@ float h1(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return
 const MASK = HEAD + `uniform sampler2D uMask,uPrev;void main(){o=vec4(max(texture(uMask,uv).r,texture(uPrev,uv).r*.72-.03),0,0,1);}`;
 // Colours of the surroundings, weighted; its mipmaps fill the hole.
 const HOLE = HEAD + `uniform sampler2D uFrame,uM;void main(){float w=1.-smoothstep(.08,.25,texture(uM,uv).r);o=vec4(texture(uFrame,uv).rgb*w,w);}`;
-const MASH = HEAD + `uniform sampler2D uFrame,uM,uHole,uPrev;uniform float uNoise,uSize,uMix;uniform vec2 uRes;
+const TOOLS = HEAD + `uniform sampler2D uFrame,uM,uHole,uPrev;uniform float uNoise,uSize,uMix;uniform vec2 uRes;
 float M(vec2 p){return texture(uM,clamp(p,.001,.999)).r;}
 vec3 fill(vec2 p){vec3 c=vec3(.05);for(int l=8;l>=0;l--){vec4 s=textureLod(uHole,p,float(l));if(s.a>.02)c=mix(c,s.rgb/s.a,smoothstep(.02,.6,s.a));}return c;}
 // A point that is not a person: beside this one if possible, else anywhere in the picture. If people fill the whole view, any point will do.
 bool outside(vec2 p,float side,float r,out vec2 q){for(int i=0;i<6;i++){float d=(.03+.045*float(i)*(.6+r))*(i%2==0?side:-side);
 q=p+vec2(d,(r-.5)*.1);if(q.x>.01&&q.x<.99&&M(q)<.12)return true;}
 for(int i=0;i<9;i++){float f=float(i);q=vec2(h1(vec3(p*91.,r*7.+f)),h1(vec3(p*57.,r*5.-f)))*.96+.02;if(M(q)<.12)return true;}return true;}
-float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
-float g01(float x){return smoothstep(0.,.8,x);}
-vec3 soft(vec2 q,float l){vec4 s=textureLod(uHole,q,l);return s.a>.05?s.rgb/s.a:M(q)>.5?texture(uFrame,q).rgb:fill(q);}
-// One sheet of panels: broad, soft planes of the surrounding colours, stacked like shelves.
-vec4 panels(vec2 p,float n,float seed){
- float X=p.x*uAspect*n+h1(vec3(seed,1.,2.)),cx=floor(X),w=1.;if(h1(vec3(floor(cx/2.),seed,1.))<.35){cx=floor(cx/2.)*2.;w=2.;}
- float rows=n*(.45+.5*h1(vec3(cx,seed,2.))),off=h1(vec3(cx,seed,3.)),Y=p.y*rows+off,cy=floor(Y);
- float tk=floor(uTime*(1.2+3.*h1(vec3(cx,cy,seed)))+h1(vec3(cy,cx,seed)));vec3 id=vec3(cx+seed*17.,cy,mod(tk,997.));
- vec2 a=vec2((cx-h1(vec3(seed,1.,2.)))/n/uAspect,(cy-off)/rows),z=vec2(w/n/uAspect,1./rows),c=a+z*.5,f=(p-a)/z;
- float r=h1(id+7.),k=h1(id+11.);vec2 q;if(!outside(c,h1(id+13.)<.5?-1.:1.,r,q))return vec4(0);
- float dx=p.x-c.x;
- // the plane itself: a wet gradient between two nearby colours
- float up=h1(id+5.);up=up>.45?(up-.45)*.75:0.; // colour of the signs runs down
- vec3 A=soft(vec2(q.x+dx*.5,min(.98,q.y+up)),2.5),B=soft(vec2(q.x-dx*.4,q.y+(r-.5)*.2),3.8),col=mix(A,B,smoothstep(.1,.9,f.y+.35*(h1(id+3.)-.5)));
- col*=.66+.5*h1(id+17.);float hu=h1(id+41.);col*=mix(vec3(1),hu<.4?vec3(1.05,1.03,.70):hu<.65?vec3(.80,.98,1.12):hu<.8?vec3(.86,1.06,.88):vec3(1.1,.93,.86),.85);
- float al=.45+.5*h1(id+31.);vec2 e=min(f,1.-f)*z*uRes;
- // some hold a sharp piece, stretched downwards
- if(k<.24*g01(uNoise)+.02){vec2 s=vec2(q.x+dx,q.y+(p.y-c.y)*.16);if(M(s)<.12){col=mix(col,texture(uFrame,s).rgb,.85);al=max(al,.8);}}
- // some hold fine upright bars
- else if(k<.48*g01(uNoise)){float px=floor(p.x*uRes.x/mix(1.5,3.,uSize)),b=h1(vec3(px,id.x,id.y)),b2=h1(vec3(floor(px/3.),id.y,id.x));
-  float in1=step(.10,f.x)*step(f.x,.9)*step(.12,f.y)*step(f.y,.86);vec3 s=texture(uFrame,clamp(vec2(q.x+(b-.5)*.05,q.y),0.,1.)).rgb;
-  col=mix(col,mix(col*.35,s*1.25+.05,step(.5,b*.6+b2*.4)),in1*(.35+.5*h1(id+19.)));al=max(al,.7);}
- // shelves and posts: thin light or dark edges
- vec3 hi=soft(vec2(q.x,q.y+.12),1.5)*1.25+.10;float lw=1.+2.5*h1(id+23.);
- if(e.y<lw&&f.y<.5&&h1(id+25.)<.45)col=mix(col,h1(id+29.)>.45?hi:col*.25,.8);
- if(e.x<lw*.8&&f.x<.5&&h1(id+27.)<.28)col=mix(col,h1(id+33.)>.4?hi*1.1:col*.3,.75);
- float sf=uRes.y/720.;al*=smoothstep(0.,mix(2.,12.,h1(id+35.))*sf,e.x+.5)*smoothstep(0.,mix(1.,9.,h1(id+37.))*sf,e.y+1.);
- return vec4(clamp(col,0.,1.),al);}
-void main(){vec3 fr=texture(uFrame,uv).rgb;
- if(M(uv)<.45){o=vec4(fr,0);return;} // not in a rectangle: the camera, unchanged
- float edge=smoothstep(.42,.80,1.-textureLod(uHole,uv,1.6).a);
- vec2 p=uv+vec2(sin(uv.y*61.+uTime)*.0012+sin(uv.y*23.-uTime*.7)*.0016,sin(uv.x*47.+uTime*.6)*.0014)/vec2(uAspect,1.);
- vec3 c=fill(uv);
- float n=mix(26.,8.,uSize),g=smoothstep(0.,.3,uNoise);
- vec4 l=panels(p,n*.55,1.);c=mix(c,l.rgb,l.a*g);
- l=panels(p,n*.95,2.);c=mix(c,l.rgb,l.a*g*.85);
- l=panels(p,n*1.6,3.);c=mix(c,l.rgb,l.a*step(h1(vec3(floor(uv*n*1.1),floor(uTime*1.3))),.38*uNoise));
- // light running down in threads
- float tx=floor(uv.x*uRes.x/2.),t1=h1(vec3(tx,floor(uTime*4.),61.)),ty=floor(uv.y*n*1.5+3.*h1(vec3(floor(tx/5.),62.,1.)));
- vec2 q;if(t1>1.-.22*uNoise&&outside(vec2(uv.x,(ty+.5)/n/1.5),t1>.93?1.:-1.,h1(vec3(tx,63.,1.)),q)){vec3 s=texture(uFrame,q).rgb;c=mix(c,s,.6*smoothstep(.35,.85,lum(s))*step(.35,h1(vec3(tx,ty,64.))));}
- // long posts through several shelves
- float pc=floor(uv.x*uAspect*n*2.6),pr=h1(vec3(pc,floor(uTime*1.1),71.));vec2 pf=vec2(fract(uv.x*uAspect*n*2.6)*uRes.y/(n*2.6),uv.y);
- float py=h1(vec3(pc,floor(uv.y*n*.35),floor(uTime*1.1)));if(pr>1.-.3*uNoise&&py>.35&&pf.x<1.5+2.*pr){vec2 s=vec2(uv.x,uv.y);if(outside(vec2(uv.x,(floor(uv.y*n*.35)+.5)/n/.35),pr>.9?1.:-1.,py,s))c=mix(c,soft(s,1.)*1.2+.06,.6);}
- // wet edges: the last picture stays a little
- vec3 pv=(texture(uPrev,uv+vec2(.0022/uAspect,.001)).rgb+texture(uPrev,uv-vec2(.0022/uAspect,0.)).rgb)*.5;c=mix(c,pv,.45*edge);
- o=vec4(clamp(c,0.,1.),uMix*edge);}`;
-const COMP = HEAD + `uniform sampler2D uFrame,uM,uG;void main(){vec4 g=texture(uG,uv);o=vec4(mix(texture(uFrame,uv).rgb,g.rgb,g.a*step(.5,texture(uM,uv).r)),1);}`;
+float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}`;
+const LAYERS = TOOLS + `vec4 layer(vec2 p,float n,float ratio,float seed){
+ // uneven columns, each cut into uneven blocks
+ float X=p.x*uAspect*n,cx=floor(X),w=1.;if(h1(vec3(floor(cx/3.),seed,1.))<.4){cx=floor(cx/3.)*3.;w=3.;}
+ float rows=n*ratio*(.5+h1(vec3(cx,seed,2.))*1.3),Y=p.y*rows+h1(vec3(cx,seed,3.)),cy=floor(Y);
+ float rate=1.5+9.*pow(h1(vec3(cx,cy,seed+4.)),3.),tk=floor(uTime*rate+h1(vec3(cy,cx,seed)));
+ vec3 id=vec3(cx+seed*17.,cy,mod(tk,997.));
+ vec2 a=vec2(cx/n/uAspect,(cy-h1(vec3(cx,seed,3.)))/rows),z=vec2(w/n/uAspect,1./rows),c=a+z*.5,f=(p-a)/z;
+ float hit=max(M(c),max(max(M(a+z*vec2(.2,.2)),M(a+z*vec2(.8,.2))),max(M(a+z*vec2(.2,.8)),M(a+z*.8))));
+ hit=max(min(hit,M(c)*3.)*step(.3,h1(id+5.)),M(p));if(hit<.35)return vec4(0); // whole blocks, so the edge is ragged
+ float r=h1(id+7.),k=h1(id+11.);vec2 q;
+ if(!outside(c,h1(id+13.)<.5?-1.:1.,r,q))return vec4(0);
+ vec2 px=floor((p-c)*uRes/mix(1.,5.,uSize*k))*mix(1.,5.,uSize*k)/uRes,s;vec3 col;
+ if(k<.62){s=vec2(q.x+px.x*(1.+2.*r),q.y+floor(f.y*2.)*.006);s=M(s)<.12?s:q;col=texture(uFrame,clamp(s,0.,1.)).rgb;}      // dragged downwards
+ else if(k<.86){s=q+px;s=M(s)<.2?s:q;col=texture(uFrame,clamp(s,0.,1.)).rgb;}                                  // a piece of the street
+ else if(k<.95){col=texture(uFrame,clamp(vec2(q.x,q.y+px.y),0.,1.)).rgb;}                                      // dragged sideways
+ else col=textureLod(uHole,q,3.).rgb/max(.05,textureLod(uHole,q,3.).a);
+ float l=dot(col,vec3(.3,.59,.11));col=mix(vec3(l),col,1.25)*(.72+.6*h1(id+17.));                              // harsher than the source
+ float bars=h1(vec3(floor(p.x*uRes.x/2.),id.x,id.z));col*=mix(1.,.55+.9*bars,.5*step(.6,h1(id+19.)));
+ vec2 e=min(f,1.-f)*z*uRes;if(min(e.x,e.y)<1.5&&h1(id+23.)>.9)col=h1(id+29.)>.5?col*1.7+.12:col*.25;
+ return vec4(clamp(col,0.,1.),(.35+.65*h1(id+31.))*step(h1(id+37.),.25+uNoise*.75));}
+`;
+// 1: the picture itself breaking, the way damaged video does: held lines, torn rows, lost blocks, split colour
+const BREAK = TOOLS + `
+vec3 fr(vec2 q){return texture(uFrame,1.-abs(1.-abs(q))).rgb;} // mirrored at the edges
+vec3 split(vec2 q,float s){return vec3(fr(q+vec2(s,0)).r,fr(q).g,fr(q-vec2(s,0)).b);}
+float r1(float x,float y,float z){return h1(vec3(x,y,mod(z,701.)));}
+void main(){float H=uRes.y/720.,T=uTime,asp=uAspect,N=uNoise,sz=mix(.6,1.8,uSize);
+ // it holds, then snaps
+ float beat=floor(T*1.7),in1=fract(T*1.7),burst=step(1.-.55*N,r1(beat,3.,7.))*step(in1,.45),fast=floor(T*16.);
+ // bands of unequal height, each broken in its own way
+ float by=uv.y*8./sz+r1(floor(T*.23),1.,1.),bi=floor(by),bf=fract(by);if(r1(bi,floor(T*.23),2.)<.55){float n=2.+floor(3.*r1(bi,4.,2.));bi=bi*7.+floor(bf*n);bf=fract(bf*n);by=n;}else by=1.;
+ float bt=floor(T*(.7+1.9*r1(bi,5.,5.))+r1(bi,6.,6.))+burst*fast,kind=r1(bi,bt,8.),bh=sz/8./by; // bh: height of this band
+ // torn rows
+ float rh=mix(2.,15.,pow(r1(floor(uv.y*uRes.y/(44.*H)),bt,1.),1.6))*H*sz,row=floor(uv.y*uRes.y/rh),rt=floor(T*(2.+9.*r1(row,2.,2.)))+burst*fast,rk=r1(row,rt,3.);
+ float shift=(r1(row,rt,4.)-.5)*step(.45,rk)*N;
+ // rows and threads that leave the rectangle
+ float out1=(rk>.80?sign(shift)*(rk-.80)*.75:0.)*N/asp;
+ float px=floor(uv.x*uRes.x/max(1.,1.6*H)),grp=floor(px/9.),hg=r1(grp,floor(T*1.3),12.),th=r1(px,floor(T*1.3),13.),drip=(hg>.62?(hg-.62)*.42*(.35+.65*th):0.)*N;
+ float in0=step(.5,M(uv)),side=step(.5,M(uv-vec2(out1,0.))),low=step(.5,M(uv+vec2(0.,drip)));
+ if(max(in0,max(side,low))<.5){o=vec4(fr(uv),0);return;}
+ float sp=(.0035+.004*r1(bi,bt,14.)+.020*burst*r1(row,rt,15.))*N/asp;
+ vec3 c;
+ if(in0<.5&&side<.5){// a drip: the bottom line of the rectangle, dragged on
+  c=split(vec2(uv.x+(th-.5)*.01,uv.y+drip+.02),sp)*mix(1.25,.35,th);
+ }else if(kind<.46){// one line held, the pixels below it all repeat it
+  float t=1.-bf,jit=(r1(px,bi,bt)-.5)*.030+(r1(grp,bi,bt+1.)-.5)*.10*step(.5,r1(grp,bi,9.));
+  vec2 q=vec2(uv.x+(r1(bi,bt,10.)-.5)*.5*N+shift*.10*burst,uv.y+(1.-bf)*bh+.012+jit+(r1(bi,bt,19.)-.5)*.55*step(.4,r1(bi,bt,20.)));c=split(q,sp);
+  c*=mix(1.12,.42+.5*r1(px,bi,11.),t);c=mix(c,vec3(lum(c)),-.25);
+ }else if(kind<.80){// rows pulled apart
+  vec2 q=vec2(uv.x+shift*.75+(r1(bi,bt,16.)-.5)*.35,uv.y+(r1(bi,bt,17.)-.5)*.5+(r1(row,rt,22.)-.5)*.10);c=split(q,sp*1.6);
+  float fine=step(.86,r1(floor(uv.y*uRes.y/(1.5*H)),rt,18.));c=mix(c,fr(vec2(floor(uv.x*24.)/24.,q.y)).gbr,fine*.8);
+ }else{// blocks that lost their data and moved with the wrong vector
+  vec2 bs=vec2(16.,16.)*H*sz*.8,bl=floor(uv*uRes/bs),cl=floor(bl/vec2(5.,2.));float vt=floor(T*4.)+burst*fast;
+  vec2 v=vec2(r1(cl.x,cl.y,vt)-.5,r1(cl.x,cl.y,vt+31.)-.5)*vec2(.62,.26);v+=sign(v)*vec2(.12,.04);vec2 q=uv+v;float e=h1(vec3(bl,vt));
+  if(e<.34)q=(bl+.5)*bs/uRes+v+(fract(uv*uRes/bs)-.5)*vec2(.0,.02);c=split(q,sp);
+  if(e>.80){vec3 z=vec3(step(.5,h1(vec3(bl,2.))),step(.6,h1(vec3(bl,3.))),step(.45,h1(vec3(bl,4.))));c=mix(c,abs(c-z*.85),.85);}
+ }
+ // lost signal: hairlines, and now and then a whole row
+ float hl=r1(floor(uv.y*uRes.y/(1.3*H)),floor(T*9.),21.);if(hl>1.-.012*N&&fract(uv.x*3.+hl*50.)<.6)c=vec3(1.);
+ if(rk>.985)c=vec3(.02);
+ c*=1.-.14*N*step(.5,fract(uv.y*uRes.y/(3.*H)));
+ c=mix(vec3(lum(c)),c,1.25);c=clamp((c-.42)*1.28+.44,0.,1.);
+ o=vec4(c,uMix);}`;
+// 2: streaks dragged down and pieces of the street, piled up roughly
+const STREAKS = LAYERS + `void main(){vec3 fr=texture(uFrame,uv).rgb;float m=step(.5,M(uv));
+ vec3 c=mix(fr,fill(uv),m);float n=mix(34.,7.,uSize),g=smoothstep(0.,.25,uNoise);
+ vec4 l1=layer(uv,n*.6,.42,1.),l2=layer(uv,n*1.3,.3,2.),l3=layer(uv,n*4.5,.1,3.);
+ c=mix(c,l1.rgb,l1.a*g*.9);c=mix(c,l2.rgb,l2.a*g*mix(.5,.95,uNoise));c=mix(c,l3.rgb,l3.a*g*uNoise);
+ float A=max(max(l1.a,l2.a)*g,max(l3.a*g,m));
+ c=mix(c,texture(uPrev,uv+vec2(0,.0025)).rgb,.42*step(.05,A)*step(.5,M(uv+vec2(0,.0025))));
+ o=vec4(c,step(.02,A)*uMix);}`;
+// 3: the same, torn sideways, with slipping colour channels and broken blocks
+const TORN = LAYERS + `void main(){vec3 fr=texture(uFrame,uv).rgb;
+ if(M(uv)<.45){o=vec4(fr,0);return;}
+ float n=mix(34.,7.,uSize),g=smoothstep(0.,.25,uNoise),tk=mod(floor(uTime*11.),911.);
+ // torn sideways in bands; now and then the whole figure jumps
+ float band=floor(uv.y*n*1.7+h1(vec3(floor(uv.y*n*.4),tk,3.))*3.),tear=h1(vec3(band,floor(tk*.5),7.));
+ float burst=step(.82,h1(vec3(floor(uTime*3.),5.,9.)));
+ vec2 p=uv+vec2((tear>.62?h1(vec3(band,tk,11.))-.5:0.)*(.1+.18*burst)*uNoise,0.);
+ vec3 c=fill(p);
+ vec4 l1=layer(p,n*.6,.42,1.),l2=layer(p,n*1.3,.3,2.),l3=layer(p,n*4.5,.1,3.);
+ c=mix(c,l1.rgb,l1.a*g*.9);c=mix(c,l2.rgb,l2.a*g*mix(.5,.95,uNoise));c=mix(c,l3.rgb,l3.a*g*uNoise);
+ // colour channels slip apart, taken from the previous glitch
+ float sh=(.006+.022*h1(vec3(band,tk,13.))+.03*burst)*uNoise;
+ float pr=texture(uPrev,uv+vec2(sh,0.)).r,pb=texture(uPrev,uv-vec2(sh,0.)).b;
+ c.r=mix(c.r,pr,.6*step(.4,M(uv+vec2(sh,0.))));c.b=mix(c.b,pb,.6*step(.4,M(uv-vec2(sh,0.))));
+ // broken data: crushed levels, blown-out and inverted blocks
+ vec2 q=floor(vec2(p.x*uAspect*n*.8,p.y*n*1.6));float e=h1(vec3(q,floor(uTime*7.)));
+ if(e<.14*uNoise)c=floor(c*3.+.5)/3.;else if(e>1.-.05*uNoise)c=c.gbr*1.5;else if(e>1.-.08*uNoise)c=1.-c;
+ c*=1.-.16*uNoise*step(.5,fract(uv.y*uRes.y/4.));
+ o=vec4(clamp(c,0.,1.),uMix);}`;
+const COMP = HEAD + `uniform sampler2D uFrame,uG;void main(){vec4 g=texture(uG,uv);o=vec4(mix(texture(uFrame,uv).rgb,g.rgb,g.a),1);}`;
 const GRADE = HEAD + `uniform sampler2D uC,uM,uFrame;uniform int uLook;uniform float uBars,uShow;uniform vec2 uRes;
 float L(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 vec3 S(vec3 c,float k){return mix(vec3(L(c)),c,k);}
@@ -100,7 +146,8 @@ export function createRenderer(canvas, soft = 1) { // soft: how much smaller the
     }
     return { p, u };
   };
-  const P = { mask: prog(MASK), hole: prog(HOLE), mash: prog(MASH), comp: prog(COMP), grade: prog(GRADE) };
+  const P = { mask: prog(MASK), hole: prog(HOLE), comp: prog(COMP), grade: prog(GRADE) };
+  const kinds = [BREAK, STREAKS, TORN], mash = []; // compiled when first used
   const tex = () => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -161,8 +208,8 @@ export function createRenderer(canvas, soft = 1) { // soft: how much smaller the
       const uM = T.m[0].t;
       draw(P.hole, T.hole[0], { ...c, uFrame: frame, uM }); mip(T.hole[0]);
       const g = T.g[1];
-      draw(P.mash, g, { ...c, uRes: [g.w, g.h], uFrame: frame, uM, uHole: T.hole[0].t, uPrev: T.g[0].t, uNoise: s.noise, uSize: s.size, uMix: s.mix }); swap('g');
-      draw(P.comp, T.c[0], { ...c, uFrame: frame, uM, uG: T.g[0].t });
+      draw(mash[s.type] ||= prog(kinds[s.type]), g, { ...c, uRes: [g.w, g.h], uFrame: frame, uM, uHole: T.hole[0].t, uPrev: T.g[0].t, uNoise: s.noise, uSize: s.size, uMix: s.mix }); swap('g');
+      draw(P.comp, T.c[0], { ...c, uFrame: frame, uG: T.g[0].t });
       if (s.look) mip(T.c[0]);
       draw(P.grade, null, { ...c, uC: T.c[0].t, uM, uFrame: frame, uLook: s.look, uBars: +s.bars, uShow: +s.mask });
     },

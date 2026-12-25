@@ -37,8 +37,11 @@ button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2
 .recording #rec i{width:26px;height:26px;border-radius:3px}
 .recording #looks,.recording #adjust,.recording #flip,.recording #home,.recording #photo{visibility:hidden}
 #panel{position:absolute;left:0;right:0;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 134px);margin:auto;width:min(100% - 24px,420px);background:rgba(0,0,0,.28);text-shadow:0 0 4px #000,0 0 2px #000;padding:12px 14px;font-size:14px}
-#panel label{display:grid;grid-template-columns:7em 1fr;align-items:center;min-height:40px}
+#panel label,.pick{display:grid;grid-template-columns:7em 1fr;align-items:center;min-height:40px}
 #panel input{width:100%;accent-color:#fff}
+#type{display:flex;gap:4px}
+#panel #type button{flex:1;min-height:36px}
+#panel #type button[aria-checked=true]{background:#fff;color:#000;opacity:1;text-shadow:none}
 #panel .row{grid-template-columns:repeat(4,auto)}
 #panel button{padding:0 4px;opacity:.8}
 #panel button[aria-pressed=true]{opacity:1;text-decoration:underline;text-underline-offset:5px}

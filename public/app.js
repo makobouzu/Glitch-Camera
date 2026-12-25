@@ -4,11 +4,11 @@ import { createCover } from './cover.js';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 const TEXT = {
   en: { lead: 'A camera that finds people and breaks only them. Everything else stays as it is.', how: 'YOLO draws a rectangle around each person. Inside it the picture is replaced by torn and stretched pieces of the surroundings.', start: 'Open camera', pick: 'Use a video file',
-    privacy: 'Everything is processed on this device. No image is sent anywhere.', mix: 'Opacity', noise: 'Glitch', size: 'Block size', speed: 'Speed', mask: 'Show mask', file: 'Video file', adjust: 'Adjust', flip: 'Flip', back: 'Back', photo: 'Photo', sound: 'Sound', nomic: 'Microphone access was refused. Recording without sound.', choosing: 'Waiting for the video', opening: 'Loading video', discard: 'Discard', save: 'Save',
+    privacy: 'Everything is processed on this device. No image is sent anywhere.', type: 'Type', mix: 'Opacity', noise: 'Glitch', size: 'Block size', speed: 'Speed', mask: 'Show mask', file: 'Video file', adjust: 'Adjust', flip: 'Flip', back: 'Back', photo: 'Photo', sound: 'Sound', nomic: 'Microphone access was refused. Recording without sound.', choosing: 'Waiting for the video', opening: 'Loading video', discard: 'Discard', save: 'Save',
     looks: ['None', 'Neon', 'Cold', 'Amber', 'Green', 'Mono'], loading: p => `Loading detector ${p}%`, warming: 'Starting detector', failed: 'The detector could not start. Reload the page to try again.',
     denied: 'Camera access was refused. Allow it in the browser settings, then try again.', nocam: 'No camera was found. You can use a video file instead.', badfile: 'This video could not be played.', norec: 'Recording is not supported in this browser.', gl: 'This browser does not support WebGL2.' },
   ja: { lead: '人を検出し、その部分だけを壊すカメラ。それ以外の風景はそのまま写る。', how: 'YOLOが人を四角く囲み、その内側の像が、引き伸ばされ、ずれた周囲の風景の断片に置き換わる。', start: 'カメラを起動', pick: '動画ファイルを使う',
-    privacy: '処理はすべてこの端末の中で行われ、映像が外部に送信されることはありません。', mix: '濃さ', noise: '激しさ', size: '粗さ', speed: '速さ', mask: 'マスク表示', file: '動画ファイル', adjust: '調整', flip: '切替', back: '戻る', photo: '写真', sound: '音声', nomic: 'マイクが使えないため、音声なしで録画します。', choosing: '動画の受け取りを待っています', opening: '動画を読み込み中', discard: '破棄', save: '保存',
+    privacy: '処理はすべてこの端末の中で行われ、映像が外部に送信されることはありません。', type: '種類', mix: '濃さ', noise: '激しさ', size: '粗さ', speed: '速さ', mask: 'マスク表示', file: '動画ファイル', adjust: '調整', flip: '切替', back: '戻る', photo: '写真', sound: '音声', nomic: 'マイクが使えないため、音声なしで録画します。', choosing: '動画の受け取りを待っています', opening: '動画を読み込み中', discard: '破棄', save: '保存',
     looks: ['なし', 'ネオン', '寒色', '琥珀', '緑', '白黒'], loading: p => `検出モデルを読み込み中 ${p}%`, warming: '検出を準備中', failed: '検出を開始できませんでした。ページを再読み込みしてください。',
     denied: 'カメラの使用が許可されていません。ブラウザの設定で許可してから、もう一度お試しください。', nocam: 'カメラが見つかりません。動画ファイルを使うこともできます。', badfile: 'この動画は再生できませんでした。', norec: 'このブラウザは録画に対応していません。', gl: 'このブラウザはWebGL2に対応していません。' },
 };
@@ -16,7 +16,7 @@ let lang = 'en', note = null;
 const say = (k, a) => { note = k && [k, a]; const v = k ? TEXT[lang][k] : ''; $('note').textContent = typeof v === 'function' ? v(a) : v; };
 
 // ---- state
-const S = { mix: 1, noise: .75, size: .45, speed: 1, look: 0, bars: false, mask: false, time: 0 };
+const S = { type: 0, mix: 1, noise: .75, size: .45, speed: 1, look: 0, bars: false, mask: false, time: 0 };
 const video = $('src'), view = $('view');
 let zoom = 1, sound = false;
 let R, facing = 'environment', stream = null, running = false, still = null, srcUrl = null;
@@ -93,6 +93,7 @@ function detect() {
   busy = true; watch(6000); worker.postMessage({ type: 'run', id, w, h, px }, [px]);
 }
 let last = 0, fresh = false, calm = 0;
+const calmMotion = matchMedia('(prefers-reduced-motion:reduce)'); // slower for people who asked their device for less motion
 function loop(t) {
   requestAnimationFrame(loop);
   if (!running || t - last < 30) return;
@@ -102,13 +103,13 @@ function loop(t) {
     if (!ready || live) { if (grab()) { R.setFrame(cap); fresh = true; if (ready && !busy) detect(); } }
     else if (ready && !busy && grab()) detect();
   }
-  if (fresh) { S.time += dt / 1000 * S.speed; R.render(S); view.style.visibility = ''; }
+  if (fresh) { S.time += dt / 1000 * S.speed * (calmMotion.matches ? .3 : 1); R.render(S); view.style.visibility = ''; }
   if (recorder) $('clock').textContent = new Date(performance.now() - recStart).toISOString().slice(14, 19);
 }
 
 function open() {
   cover?.close(); cover = null;
-  try { R ||= createRenderer(view, touch || cpu() ? 1.5 : 1); } catch (e) { console.error(e); home(); return say('gl'); }
+  try { R ||= createRenderer(view, touch || cpu() ? 1.2 : 1); } catch (e) { console.error(e); home(); return say('gl'); }
   store.set('glitch-running', '1'); clearTimeout(calm); calm = setTimeout(() => store.set('glitch-running', null), 30000);
   running = true; fresh = false; zoom = 1; id++; awake(); latency = 0; live = false; R.setMask(new Uint8Array(1), 1, 1); view.style.visibility = 'hidden';
   view.className = stream ? 'cover' : '';
@@ -224,6 +225,10 @@ for (const k of ['mix', 'noise', 'size', 'speed']) {
   S[k] = +$(k).value;
   $(k).oninput = e => { kept[k] = S[k] = +e.target.value; try { localStorage.setItem('erase', JSON.stringify(kept)); } catch {} };
 }
+const types = [...document.querySelectorAll('#type button')];
+const setType = n => { S.type = n; types.forEach((b, i) => b.setAttribute('aria-checked', i === n)); };
+types.forEach((b, i) => b.onclick = () => { setType(kept.type = i); store.set('erase', JSON.stringify(kept)); });
+setType([0, 1, 2].includes(kept.type) ? kept.type : 0);
 for (const k of ['bars', 'mask']) $(k).onclick = () => { S[k] = !S[k]; $(k).setAttribute('aria-pressed', S[k]); };
 $('sound').onclick = () => { sound = !sound; $('sound').setAttribute('aria-pressed', sound); };
 $('home').onclick = home; $('photo').onclick = photo;
