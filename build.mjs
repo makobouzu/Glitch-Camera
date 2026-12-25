@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 const MODEL = 'https://github.com/nomi30701/yolo-object-detection-onnxruntime-web/raw/main/public/models/yolo11n-detect.onnx';
-const MODEL_SHA256 = '';
+const MODEL_SHA256 = 'f5fcf896be5ce290b0484ee8fc205f9c1a4b44a90c469ff37a6041a340b97c2c';
 
 async function get(url, path, sha) {
   const r = await fetch(url);
