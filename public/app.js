@@ -69,14 +69,14 @@ function onDetector({ data: d }) {
 
 // ---- picture
 let shape = 1; // width / height of the picture
-function layout() { // photo 4:3, video 16:9, as phones do
+function layout() { // 16:9 for photos and videos alike, so the view stays put when the mode changes
   if (recorder || $('bar').hidden) return;
   const W = innerWidth, H = innerHeight, tall = H >= W, bar = tall ? $('bar').offsetHeight : $('bar').offsetWidth, top = $('top').offsetHeight;
-  const r = movie() ? 16 / 9 : 4 / 3, a = tall ? 1 / r : r;
+  const a = tall ? 9 / 16 : 16 / 9;
   let w, h, x, y;
   if (tall) {
     h = Math.min(H, W / a); w = W; x = 0;
-    y = movie() ? Math.min(top, H - h) : Math.max(0, Math.min(top, H - h - bar));
+    y = Math.min(top, H - h);
   } else { h = Math.min(H, (W - bar) / a); w = h * a; x = (W - bar - w) / 2; y = (H - h) / 2; }
   shape = w / h; Object.assign($('frame').style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
 }
