@@ -33,9 +33,22 @@ final class Flicker {
 
     func reset() { people = [] }
 
+    /// Several rectangles on one person (whole body, upper body) become one, with one clock.
+    private func merge(_ boxes: [CGRect]) -> [CGRect] {
+        var out: [CGRect] = []
+        for b in boxes.sorted(by: { $0.width * $0.height > $1.width * $1.height }) {
+            let near = out.firstIndex { o in
+                let both = o.intersection(b)
+                return !both.isNull && both.width * both.height > 0.6 * b.width * b.height
+            }
+            if let near { out[near] = out[near].union(b) } else { out.append(b) }
+        }
+        return out
+    }
+
     func update(_ boxes: [CGRect], at t: Double) {
         var left = Array(people.indices)
-        for box in boxes {
+        for box in merge(boxes) {
             let near = left.map { ($0, gap(people[$0].box, box)) }.min { $0.1 < $1.1 }
             if let (i, d) = near, d < 0.9 {
                 left.removeAll { $0 == i }
@@ -44,7 +57,7 @@ final class Flicker {
                 people.append(Person(box: box, seen: t, from: t, to: t + rnd(0.9, 1.8)))
             }
         }
-        people.removeAll { t - $0.seen > 0.35 } // one missed frame is not a disappearance
+        people.removeAll { t - $0.seen > 2 } // whoever comes back soon goes on where they were
     }
 
     /// amount 0: nobody is glitched. 1: always. Between: that share of the time, coming and going.
@@ -53,7 +66,7 @@ final class Flicker {
         for i in map.indices { map[i] = 0 }
         level = 0
         guard amount > 0.015 else { return map }
-        for i in people.indices {
+        for i in people.indices where t - people[i].seen <= 0.35 { // one missed frame is not a disappearance
             let box = people[i].box.insetBy(dx: -people[i].box.width * grow, dy: -people[i].box.height * grow * 0.6)
             if amount > 0.985 { fill(box); level = 1; continue }
             step(&people[i], t, amount, calm)
