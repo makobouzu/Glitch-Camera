@@ -70,6 +70,7 @@ function onDetector({ data: d }) {
 
 // ---- picture
 let shape = 1; // width / height of the picture
+const desk = matchMedia('(min-width:900px) and (min-height:500px) and (orientation:landscape)'); // a computer or a large tablet: the controls lie on the picture
 function layout() { // 16:9 for photos and videos alike, so the view stays put when the mode changes
   if (recorder || $('bar').hidden) return;
   const W = innerWidth, H = innerHeight, tall = H >= W, bar = tall ? $('bar').offsetHeight : $('bar').offsetWidth, top = $('top').offsetHeight;
@@ -78,7 +79,8 @@ function layout() { // 16:9 for photos and videos alike, so the view stays put w
   if (tall) {
     h = Math.min(H, W / a); w = W; x = 0;
     y = Math.min(top, H - h);
-  } else { h = Math.min(H, (W - bar) / a); w = h * a; x = (W - bar - w) / 2; y = (H - h) / 2; }
+  } else if (desk.matches) { h = Math.min(H, W / a); w = h * a; x = (W - w) / 2; y = (H - h) / 2; $('bar').style.setProperty('--w', w + 'px'); $('bar').style.setProperty('--y', y + 'px'); }
+  else { h = Math.min(H, (W - bar) / a); w = h * a; x = (W - bar - w) / 2; y = (H - h) / 2; }
   shape = w / h; Object.assign($('frame').style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
 }
 addEventListener('resize', layout);
@@ -143,6 +145,8 @@ async function camera() {
   try {
     const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
     stop(); stream = s; zoom = 1; video.srcObject = s; await video.play();
+    const eyes = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === 'videoinput').length;
+    $('flip').classList.toggle('gone', eyes === 1);
     if (running) return open(); // only the lens or the side has changed
     begin();
   } catch (e) { console.error(e); fail(e.name === 'NotAllowedError' ? 'denied' : 'nocam'); }
