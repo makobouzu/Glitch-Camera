@@ -16,7 +16,7 @@ enum Word: String {
     static let looks: [Language: [String]] = [.en: ["None", "Neon", "Cold", "Mono"], .ja: ["なし", "ネオン", "寒色", "白黒"]]
 
     private static let en: [Word: String] = [
-        .lead: "There were times when I did not want to see people, and wished they would vanish as if behind a glitch. Like a bug in a computer, only the people disappear. This camera gives form to that feeling.",
+        .lead: "There were times when I did not want to see people. I wished that only they would disappear, as if lost in a glitch. This camera came from that wish. Anyone in the picture breaks apart and vanishes, like a bug in a computer.",
         .privacy: "Everything is processed on this device. Nothing is stored in the cloud or on a server.",
         .policy: "Privacy policy", .credits: "Credits", .language: "Language", .video: "Video", .photo: "Photo", .effect: "Effect", .color: "Color",
         .about: "About and language", .close: "Close", .flip: "Switch camera", .sound: "Record sound", .shutter: "Take photo", .record: "Record", .stop: "Stop recording",
@@ -26,7 +26,7 @@ enum Word: String {
         .full: "The shot could not be written. There may not be enough free space.", .settings: "Open Settings", .ok: "OK", .today: "Today", .yesterday: "Yesterday",
     ]
     private static let ja: [Word: String] = [
-        .lead: "人を見たくない時にグリッチがかかったように見えなくしたい時があった。パソコンのバグのように人だけが消えていく。そんな思いを形にしたカメラ。",
+        .lead: "人を見たくないときがあった。グリッチがかかったように、人だけが見えなくなればいいのにと思った。このカメラは、その思いから生まれた。写った人は、パソコンのバグのように崩れて消えていく。",
         .privacy: "処理は端末の中だけで行われ、クラウドやサーバに保存されることはありません。",
         .policy: "プライバシーポリシー", .credits: "クレジット", .language: "言語", .video: "ビデオ", .photo: "写真", .effect: "エフェクト", .color: "色味",
         .about: "概要と言語", .close: "閉じる", .flip: "カメラを切り替え", .sound: "音声を録音", .shutter: "写真を撮る", .record: "録画", .stop: "録画を停止",
