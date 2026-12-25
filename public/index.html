@@ -16,7 +16,6 @@
 <div id="frame">
   <video id="src" playsinline muted></video>
   <canvas id="view"></canvas>
-  <div id="found" aria-hidden="true"></div>
   <i id="blink"></i>
 </div>
 
@@ -31,7 +30,8 @@
   <div id="over">
     <section id="looks" class="tray" role="radiogroup" data-a="color" hidden></section>
     <section id="panel" class="tray" hidden>
-      <label><span data-t="amount">Glitch</span><input id="amount" type="range" min="0" max="1" step="0.01" value="0.6"><output id="value" for="amount"></output></label>
+      <p><span data-t="amount">Effect</span> <b id="value"></b></p>
+      <div id="amount" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" data-a="amount"><canvas></canvas></div>
     </section>
   </div>
   <div class="shoot">
@@ -72,13 +72,21 @@
 </section>
 
 <section id="result" hidden>
-  <header><button id="close" type="button" data-a="camera"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><p id="nth"></p></header>
-  <div id="stagebox"><video id="clip" playsinline loop controls></video><img id="shot" alt="" hidden></div>
+  <header>
+    <button id="close" class="round" type="button" data-a="camera"><svg viewBox="0 0 24 24"><path d="M14.5 4.5l-7.5 7.5 7.5 7.5"/></svg></button>
+    <p><b id="day"></b><span id="hour"></span></p>
+  </header>
+  <div id="stagebox"><video id="clip" playsinline loop></video><img id="shot" alt="" draggable="false" hidden></div>
+  <input id="seek" type="range" min="0" max="1" step="0.001" value="0" data-a="seek">
+  <div id="strip"></div>
   <footer>
-    <button id="save" class="round" type="button" data-a="save"><svg viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-4 4 4M7.5 10.5H5.5v10h13v-10h-2"/></svg></button>
-    <button id="prev" class="round" type="button" data-a="prev"><svg viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg></button>
-    <button id="next" class="round" type="button" data-a="next"><svg viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg></button>
-    <button id="discard" class="round" type="button" data-a="discard"><svg viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5v-2.5h5v2.5M6.5 6.5l1 14h9l1-14M10.3 10.5v6M13.7 10.5v6"/></svg></button>
+    <button id="save" class="round" type="button" data-a="save"><svg viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-4 4 4M8 9.5H5.5v11h13v-11H16"/></svg></button>
+    <div id="player">
+      <button id="play" type="button" data-a="play" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="no" d="M7.5 4.5v15l12-7.5z" fill="currentColor"/><path class="yes" d="M8 5v14M16 5v14" stroke-width="3.5"/></svg></button>
+      <button id="mute" type="button" data-a="mute" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3.5 9.5v5h3.5l5 4.5V5L7 9.5z" fill="currentColor"/><path class="yes" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="no" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    </div>
+    <button id="discard" class="round" type="button" data-a="discard"><svg viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4h5v2.5M6.5 6.5l1 14h9l1-14M10.3 10.5v6M13.7 10.5v6"/></svg></button>
+    <button id="confirm" type="button" hidden></button>
   </footer>
 </section>
 

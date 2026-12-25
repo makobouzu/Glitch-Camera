@@ -14,17 +14,16 @@ export function createFlicker() {
   }
   return {
     reset() { people = []; },
-    // boxes: 0..1, y downwards. Returns the people who have just appeared.
+    // boxes: 0..1, y downwards.
     update(boxes, t) {
-      const left = [...people], fresh = [];
+      const left = [...people];
       for (const b of boxes) {
         let best = -1, d = .9;
         left.forEach((p, i) => { const g = gap(p.b, b); if (g < d) { d = g; best = i; } });
         if (best >= 0) { const [p] = left.splice(best, 1); p.b = b; p.seen = t; }
-        else { const p = { b, seen: t, on: true, from: t, to: t + rnd(.9, 1.8), tick: 0, cover: 1 }; people.push(p); fresh.push(b); } // whoever appears is glitched at once
+        else { const p = { b, seen: t, on: true, from: t, to: t + rnd(.9, 1.8), tick: 0, cover: 1 }; people.push(p); } // whoever appears is glitched at once
       }
       people = people.filter(p => t - p.seen < .35); // one missed frame is not a disappearance
-      return fresh;
     },
     // amount 0: nobody is glitched. 1: always. Between: that share of the time, coming and going.
     draw(t, amount, w, h, still) {

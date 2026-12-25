@@ -1,16 +1,17 @@
 import { createRenderer } from './render.js';
 import { createFlicker } from './flicker.js';
+import { createDial } from './dial.js';
 import { createCover } from './cover.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 const TEXT = {
   en: { lead: 'There were times when I did not want to see people, and wished they would vanish as if behind a glitch. This camera gives form to that feeling. Like a bug in a computer, only the people disappear.', start: 'Open camera',
-    privacy: 'Everything is processed on this device. Nothing is stored in the cloud or on a server.', credit: 'Credits', source: 'Source code', amount: 'Glitch', adjust: 'Glitch amount', color: 'Color', flip: 'Switch camera', back: 'Back', video: 'Video', photo: 'Photo', mode: 'Mode', sound: 'Record sound', shoot: 'Take photo', rec: 'Record', stop: 'Stop recording', last: 'Your shots', camera: 'Back to camera', prev: 'Previous', next: 'Next', first: 'The first time takes a little longer. After that it opens quickly.', nobody: 'Point it at people', where: 'Tap the thumbnail to save your shot', nomic: 'Microphone access was refused. Recording without sound.', discard: 'Delete', save: 'Save',
-    looks: ['None', 'Neon', 'Cold', 'Amber', 'Green', 'Mono'], loading: p => `Loading detector ${p}%`, warming: 'Starting detector', failed: 'The detector could not start. Open the camera again to retry.',
+    privacy: 'Everything is processed on this device. Nothing is stored in the cloud or on a server.', credit: 'Credits', source: 'Source code', amount: 'Effect', adjust: 'Effect', color: 'Color', flip: 'Switch camera', back: 'Back', video: 'Video', photo: 'Photo', mode: 'Mode', sound: 'Record sound', shoot: 'Take photo', rec: 'Record', stop: 'Stop recording', last: 'Your shots', camera: 'Back to camera', today: 'Today', yesterday: 'Yesterday', play: 'Play or pause', mute: 'Sound', seek: 'Position', delphoto: 'Delete Photo', delvideo: 'Delete Video', first: 'The first time takes a little longer. After that it opens quickly.', nobody: 'Point it at people', where: 'Tap the thumbnail to save your shot', nomic: 'Microphone access was refused. Recording without sound.', discard: 'Delete', save: 'Save',
+    looks: ['None', 'Neon', 'Cold', 'Mono'], loading: p => `Loading detector ${p}%`, warming: 'Starting detector', failed: 'The detector could not start. Open the camera again to retry.',
     denied: 'Camera access was refused. Allow it in the browser settings, then try again.', nocam: 'No camera was found.', norec: 'Recording is not supported in this browser.', gl: 'This browser does not support WebGL2.' },
   ja: { lead: '人を見たくない時に、グリッチがかかったように見えなくしたい時があった。そんな思いを形にしたカメラ。パソコンのバグのように、人だけが消えていく。', start: 'カメラを起動',
-    privacy: '処理は端末の中だけで行われ、クラウドやサーバに保存されることはありません。', credit: 'クレジット', source: 'ソースコード', amount: 'かかり具合', adjust: 'グリッチのかかり具合', color: '色味', flip: 'カメラを切り替え', back: '戻る', video: 'ビデオ', photo: '写真', mode: 'モード', sound: '音声を録音', shoot: '写真を撮る', rec: '録画', stop: '録画を停止', last: '撮ったもの', camera: 'カメラに戻る', prev: '前へ', next: '次へ', first: '初回は準備に少し時間がかかります。次からはすぐに開きます。', nobody: '人にカメラを向けてください', where: '保存はサムネイルから', nomic: 'マイクが使えないため、音声なしで録画します。', discard: '削除', save: '保存',
-    looks: ['なし', 'ネオン', '寒色', '琥珀', '緑', '白黒'], loading: p => `検出モデルを読み込み中 ${p}%`, warming: '検出を準備中', failed: '検出を開始できませんでした。もう一度カメラを開いてください。',
+    privacy: '処理は端末の中だけで行われ、クラウドやサーバに保存されることはありません。', credit: 'クレジット', source: 'ソースコード', amount: 'エフェクト', adjust: 'エフェクト', color: '色味', flip: 'カメラを切り替え', back: '戻る', video: 'ビデオ', photo: '写真', mode: 'モード', sound: '音声を録音', shoot: '写真を撮る', rec: '録画', stop: '録画を停止', last: '撮ったもの', camera: 'カメラに戻る', today: '今日', yesterday: '昨日', play: '再生と一時停止', mute: '音', seek: '再生位置', delphoto: '写真を削除', delvideo: 'ビデオを削除', first: '初回は準備に少し時間がかかります。次からはすぐに開きます。', nobody: '人にカメラを向けてください', where: '保存はサムネイルから', nomic: 'マイクが使えないため、音声なしで録画します。', discard: '削除', save: '保存',
+    looks: ['なし', 'ネオン', '寒色', '白黒'], loading: p => `検出モデルを読み込み中 ${p}%`, warming: '検出を準備中', failed: '検出を開始できませんでした。もう一度カメラを開いてください。',
     denied: 'カメラの使用が許可されていません。ブラウザの設定で許可してから、もう一度お試しください。', nocam: 'カメラが見つかりません。', norec: 'このブラウザは録画に対応していません。', gl: 'このブラウザはWebGL2に対応していません。' },
 };
 let lang = 'en', note = null;
@@ -58,7 +59,7 @@ function onDetector({ data: d }) {
     if (!R || d.id !== id) return;
     const now = performance.now() / 1000;
     if (stage === 'first') { show(null); lonely = now; retries = 0; flicker.reset(); }
-    mark(flicker.update(d.boxes, now));
+    flicker.update(d.boxes, now);
     if (d.boxes.length) { lonely = now; if (note?.[0] === 'nobody') say(null); }
     else if (now - lonely > 3 && !note && !recorder) say('nobody');
     if (!live) { R.setFrame(cap); fresh = true; }
@@ -79,14 +80,6 @@ function layout() { // photo 4:3, video 16:9, as phones do
     y = movie() ? Math.min(top, H - h) : Math.max(0, Math.min(top, H - h - bar));
   } else { h = Math.min(H, (W - bar) / a); w = h * a; x = (W - bar - w) / 2; y = (H - h) / 2; }
   shape = w / h; Object.assign($('frame').style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-}
-// a thin frame for a moment: this person has been found
-function mark(boxes) {
-  if (recorder) return;
-  for (const [x, y, X, Y] of boxes) {
-    const i = document.createElement('i'); Object.assign(i.style, { left: x * 100 + '%', top: y * 100 + '%', width: (X - x) * 100 + '%', height: (Y - y) * 100 + '%' });
-    i.onanimationend = () => i.remove(); $('found').append(i);
-  }
 }
 addEventListener('resize', layout);
 const srcSize = () => still ? [still.naturalWidth, still.naturalHeight] : [video.videoWidth, video.videoHeight];
@@ -177,20 +170,41 @@ let recorder = null, recStart = 0, shots = [], at = 0, starting = false, lock = 
 async function awake() { try { lock = await navigator.wakeLock?.request('screen'); } catch {} }
 function thumb() { const c = document.createElement('canvas'), n = 150, k = n / Math.min(view.width, view.height); c.width = c.height = n; c.getContext('2d').drawImage(view, (n - view.width * k) / 2, (n - view.height * k) / 2, view.width * k, view.height * k); return c.toDataURL('image/jpeg', .8); }
 function result(blob) { // like a phone: the shot goes to the thumbnail and the camera stays open
-  shots.push({ blob, url: URL.createObjectURL(blob), thumb: thumb(), movie: blob.type.startsWith('video') });
+  shots.push({ blob, url: URL.createObjectURL(blob), thumb: thumb(), movie: blob.type.startsWith('video'), time: new Date() });
   while (shots.length > 20) URL.revokeObjectURL(shots.shift().url);
   lastShot(); $('last').classList.remove('pop'); void $('last').offsetWidth; $('last').classList.add('pop');
   if (!store.get('glitch-saved')) { say('where'); setTimeout(() => note?.[0] === 'where' && say(null), 5000); }
 }
 function lastShot() { const s = shots.at(-1); $('last').style.backgroundImage = s ? `url(${s.thumb})` : ''; $('last').disabled = !s; }
-function look(i) { // the viewer
+function look(i, side = 0) { // the viewer; side: the shot slides in from there
   if (!shots.length) return close();
-  at = Math.min(shots.length - 1, Math.max(0, i)); const s = shots[at];
-  $('clip').pause(); $('clip').hidden = !s.movie; $('shot').hidden = s.movie; $('result').hidden = false; running = false; video.pause();
-  if (s.movie) { $('clip').src = s.url; $('clip').play().catch(() => {}); } else $('shot').src = s.url;
-  $('nth').textContent = `${at + 1} / ${shots.length}`; $('prev').classList.toggle('gone', !at); $('next').classList.toggle('gone', at === shots.length - 1);
+  at = Math.min(shots.length - 1, Math.max(0, i)); const s = shots[at], T = TEXT[lang], c = $('clip'), first = $('result').hidden;
+  $('confirm').hidden = true; c.pause(); c.hidden = $('player').hidden = $('seek').hidden = !s.movie; $('shot').hidden = s.movie; $('result').hidden = false; running = false; video.pause();
+  if (s.movie) { $('seek').value = 0; c.src = s.url; c.play().catch(() => { c.muted = true; c.play().catch(() => {}); }); } else $('shot').src = s.url;
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(s.time).setHours(0, 0, 0, 0)) / 864e5);
+  $('day').textContent = days < 1 ? T.today : days < 2 ? T.yesterday : s.time.toLocaleDateString(lang, { month: 'long', day: 'numeric' });
+  $('hour').textContent = s.time.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
+  $('strip').replaceChildren(...shots.map((o, k) => { const b = document.createElement('button'); b.type = 'button'; b.style.backgroundImage = `url(${o.thumb})`; b.setAttribute('aria-label', `${k + 1} / ${shots.length}`); b.setAttribute('aria-current', k === at); b.onclick = () => k !== at && look(k, Math.sign(k - at)); return b; }));
+  const now = $('strip').children[at]; $('strip').scrollLeft = now.offsetLeft - ($('strip').clientWidth - now.offsetWidth) / 2;
+  if (side && !first) $('stagebox').animate([{ transform: `translateX(${side * 60}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' });
 }
 function close() { $('clip').pause(); $('clip').removeAttribute('src'); $('clip').load(); $('shot').removeAttribute('src'); $('result').hidden = true; running = true; lonely = performance.now() / 1000; video.play().catch(() => {}); }
+{ // swipe sideways: next shot. Down: back to the camera. Tap: play or pause.
+  const box = $('stagebox'), c = $('clip'); let a = null;
+  const playing = () => { $('play').setAttribute('aria-pressed', !c.paused); $('mute').setAttribute('aria-pressed', !c.muted); };
+  const toggle = () => { if (c.paused) c.play().catch(() => {}); else c.pause(); };
+  box.onpointerdown = e => { a = [e.clientX, e.clientY]; box.setPointerCapture(e.pointerId); $('confirm').hidden = true; };
+  box.onpointermove = e => { if (!a) return; const x = e.clientX - a[0], y = e.clientY - a[1]; box.style.transform = Math.abs(x) > Math.abs(y) ? `translateX(${x}px)` : y > 0 ? `translateY(${y}px) scale(${1 - Math.min(.3, y / 1200)})` : ''; };
+  box.onpointerup = box.onpointercancel = e => {
+    if (!a) return; const x = e.clientX - a[0], y = e.clientY - a[1]; a = null; box.style.transform = ''; if (e.type !== 'pointerup') return;
+    if (Math.abs(x) < 6 && Math.abs(y) < 6) { if (shots[at]?.movie) toggle(); }
+    else if (y > 90 && y > Math.abs(x)) close();
+    else if (Math.abs(x) > 50 && shots[at - Math.sign(x)]) look(at - Math.sign(x), -Math.sign(x));
+  };
+  c.onplay = c.onpause = c.onvolumechange = playing; $('play').onclick = toggle; $('mute').onclick = () => { c.muted = !c.muted; };
+  c.ontimeupdate = () => { if (c.duration > 0 && isFinite(c.duration)) { $('seek').value = c.currentTime / c.duration; $('seek').style.setProperty('--p', $('seek').value * 100 + '%'); } };
+  $('seek').oninput = e => { if (isFinite(c.duration)) c.currentTime = e.target.value * c.duration; e.target.style.setProperty('--p', e.target.value * 100 + '%'); };
+}
 function photo() {
   if (!fresh) return;
   $('blink').classList.remove('go'); void $('blink').offsetWidth; $('blink').classList.add('go');
@@ -227,7 +241,10 @@ async function save() {
   }
   const a = document.createElement('a'); a.href = url; a.download = name; a.click();
 }
-function discard() { URL.revokeObjectURL(shots[at].url); shots.splice(at, 1); lastShot(); look(at); }
+function discard() { // nothing brings a deleted shot back, so ask first, as Photos does
+  const b = $('confirm'); if (b.hidden) { b.textContent = TEXT[lang][shots[at].movie ? 'delvideo' : 'delphoto']; b.hidden = false; } else b.hidden = true;
+}
+function erase() { URL.revokeObjectURL(shots[at].url); shots.splice(at, 1); lastShot(); look(at); }
 
 // ---- controls
 function setLang(l) {
@@ -260,6 +277,7 @@ $('shutter').onclick = () => movie() ? record() : photo();
 function tray(name) {
   for (const [b, t] of [['color', 'looks'], ['adjust', 'panel']]) { const on = t === name && $(t).hidden; $(t).hidden = !on; $(b).setAttribute('aria-expanded', on); }
   if (!$('looks').hidden) swatches();
+  if (!$('panel').hidden) dial.show();
 }
 $('color').onclick = () => tray('looks'); $('adjust').onclick = () => tray('panel');
 function swatches() { // what the camera sees right now, in every color
@@ -272,9 +290,10 @@ function swatches() { // what the camera sees right now, in every color
 }
 // settings are kept for the next visit on this device
 let kept = {}; try { kept = JSON.parse(store.get('glitch')) || {}; } catch {}
-const amount = v => { S.amount = v; $('amount').value = v; $('value').textContent = Math.round(v * 100) + '%'; };
-amount(typeof kept.amount === 'number' ? kept.amount : S.amount);
-$('amount').oninput = e => { amount(kept.amount = +e.target.value); store.set('glitch', JSON.stringify(kept)); };
+if (typeof kept.amount === 'number') S.amount = kept.amount;
+const percent = () => { $('value').textContent = Math.round(S.amount * 100); };
+const dial = createDial($('amount'), { value: S.amount, still: calmMotion.matches, change: v => { kept.amount = S.amount = v; percent(); store.set('glitch', JSON.stringify(kept)); } });
+percent();
 $('sound').setAttribute('aria-pressed', sound); $('sound').onclick = () => { sound = !sound; $('sound').setAttribute('aria-pressed', sound); };
 $('home').onclick = home;
 // pinch or scroll to zoom
@@ -294,10 +313,11 @@ view.onpointerup = e => { // swipe sideways: photo / video. Up: glitch settings.
 };
 view.onpointercancel = view.onpointerleave = e => { from = null; fingers.delete(e.pointerId); };
 view.onwheel = e => setZoom(zoom * Math.exp(-e.deltaY / 500));
-$('last').onclick = () => look(shots.length - 1); $('close').onclick = close; $('prev').onclick = () => look(at - 1); $('next').onclick = () => look(at + 1);
-let sx0 = null; $('shot').onpointerdown = e => { sx0 = e.clientX; e.preventDefault(); }; $('shot').onpointerup = e => { const d = e.clientX - sx0; if (Math.abs(d) > 40) look(at + (d < 0 ? 1 : -1)); };
-addEventListener('keydown', e => { if (e.code === 'Space' && running && !stage && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); $('shutter').click(); } });
-$('save').onclick = save; $('discard').onclick = discard;
+$('last').onclick = () => look(shots.length - 1); $('close').onclick = close;
+addEventListener('keydown', e => {
+  if (!$('result').hidden) { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (e.key === 'Escape') close(); else if (k && shots[at + k] && e.target.id !== 'seek') look(at + k, k); return; }
+  if (e.code === 'Space' && running && !stage && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); $('shutter').click(); } });
+$('save').onclick = save; $('discard').onclick = discard; $('confirm').onclick = erase;
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && (busy || (!ready && !broken))) watch(busy ? 6000 : 25000); // a sleeping phone may have lost the answer
   if (document.hidden) { watch(0); if (recorder) recorder.stop(); } else if (running && !stage) { video.play().catch(() => {}); awake(); } });

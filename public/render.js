@@ -104,9 +104,7 @@ void main(){vec2 d=uv-.5;float ab=uLook==0?0.:.0022;vec2 k=d*dot(d,d)*ab*8.;
  if(uLook>0){vec3 g=vec3(0);for(int i=3;i<7;i++){vec3 b=textureLod(uC,uv,float(i)).rgb;g+=b*smoothstep(.45,.95,L(b));}g*=.25;
   if(uLook==1){c=S(C(c,1.18),1.35);c=split(c,vec3(-.03,.015,.075),vec3(.05,-.03,.045));c+=g*vec3(.75,.35,.8);}
   if(uLook==2){c=S(C(c,1.12),.55);c=split(c,vec3(-.035,.012,.05),vec3(-.05,.01,.035));c*=vec3(.88,.99,1.08);c+=g*vec3(.3,.55,.75);}
-  if(uLook==3){float l=L(c);c=mix(c,vec3(1.18,.6,.2)*pow(l,.92)*1.15,.72);c=C(c,1.08);c+=g*vec3(.8,.35,.08)+vec3(.035,.014,0.);}
-  if(uLook==4){float l=L(C(c,1.2));c=mix(c,vec3(.32,1.02,.62)*l,.8);c+=g*vec3(.1,.6,.3)+vec3(0.,.018,.01);c*=.93+.07*sin(uv.y*uRes.y*1.5708);}
-  if(uLook==5){float keep=smoothstep(.45,.7,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))*smoothstep(.2,.4,texture(uM,uv).r);c=mix(vec3(smoothstep(.02,.88,L(c))+dot(g,vec3(.12))),c,keep);}
+  if(uLook==3){float keep=smoothstep(.45,.7,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))*smoothstep(.2,.4,texture(uM,uv).r);c=mix(vec3(smoothstep(.02,.88,L(c))+dot(g,vec3(.12))),c,keep);}
   c*=1.-.75*dot(d,d);
   float n=h1(vec3(gl_FragCoord.xy,mod(floor(uTime*24.),61.)))-.5;c+=n*.07*(1.-.6*L(clamp(c,0.,1.)));}
  o=vec4(c,1);}`;
