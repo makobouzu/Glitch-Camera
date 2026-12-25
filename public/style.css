@@ -24,10 +24,9 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #intro h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #intro.plain h1{clip-path:none;width:auto;height:auto;left:20px;top:12vh;font-size:min(24vw,130px);line-height:.95;max-width:4em}
 #menu{position:absolute;left:0;right:0;bottom:0;display:grid;gap:8px;max-width:420px;margin:auto;padding:0 max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
-#start,#pick{background:#fff;color:#000}
-#pick{background:#000;color:#fff;border:1px solid #fff}
+#start{background:#fff;color:#000}
 #more{justify-self:center;background:#000;padding:0 18px}
-#about{position:absolute;left:0;right:0;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 156px);max-width:420px;margin:auto;padding:0 20px;font-size:14px}
+#about{position:absolute;left:0;right:0;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 104px);max-width:420px;margin:auto;padding:0 20px;font-size:14px}
 #about p{background:#000;padding:6px 10px}
 #about a{color:inherit;display:inline-block;padding:8px 0}
 #lang{background:#000;position:absolute;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}
@@ -35,7 +34,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #note{position:absolute;left:0;right:0;width:fit-content;max-width:calc(100% - 130px);margin:auto;top:calc(var(--t) + 11px);text-align:center;font-size:14px;background:rgba(0,0,0,.6);border-radius:14px;padding:4px 12px;pointer-events:none;z-index:1}
 #top{position:absolute;top:0;left:0;right:0;height:calc(var(--t) + 48px);padding:var(--t) calc(var(--r) + 6px) 0 calc(var(--l) + 6px);display:flex;justify-content:space-between;align-items:center;pointer-events:none}
 #top button{pointer-events:auto;width:48px;padding:0;filter:drop-shadow(0 0 3px rgba(0,0,0,.7))}
-#sound .off{display:block}#sound[aria-pressed=true]{color:var(--on)}#sound[aria-pressed=true] .off{display:none}
+#sound .off{display:block}#sound[aria-pressed=true] .off{display:none}
 #clock{position:absolute;left:50%;transform:translateX(-50%);background:#e5281b;border-radius:5px;padding:2px 8px;font-variant-numeric:tabular-nums;letter-spacing:0}
 #bar{position:absolute;left:0;right:0;bottom:0;padding:10px calc(var(--r) + 20px) max(14px,var(--b)) calc(var(--l) + 20px);display:grid;gap:14px;justify-items:center;pointer-events:none}
 #bar button,.tray{pointer-events:auto}
@@ -57,9 +56,6 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 @keyframes pop{from{transform:scale(.7)}}
 .recording #color,.recording #adjust,.recording #flip,.recording #last,.recording #mode,.recording #home,.recording #sound,.recording #over,body:not(.movie) #sound,.gone{visibility:hidden!important}
 #over{position:absolute;bottom:100%;left:0;right:0;display:grid;justify-items:center;padding:0 12px}
-#zoom{display:flex;gap:4px;align-items:center;background:rgba(0,0,0,.22);border-radius:24px;padding:3px}
-#zoom button{width:44px;min-height:44px;padding:0;font-size:13px;border-radius:50%;font-variant-numeric:tabular-nums}
-#zoom button[aria-checked=true]{background:rgba(30,30,30,.7);color:var(--on);font-size:14px}
 .tray{width:100%;max-width:400px;background:rgba(28,28,28,.86);border-radius:22px;padding:12px 16px;font-size:14px}
 #looks{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:12px}
 #looks button{padding:0;font-size:12px;flex:1 0 50px;min-height:0;opacity:.8}
@@ -82,4 +78,4 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 @media (prefers-reduced-motion:reduce){#track.wait i{width:100%;animation:none;opacity:.5}}
 #hint{font-size:13px;opacity:.7;max-width:22em}
 @media (orientation:landscape){#bar{left:auto;top:0;width:calc(var(--r) + 270px);padding:0 calc(var(--r) + 14px) 0 14px;align-content:center;gap:18px}#over{bottom:10px;left:auto;right:100%;width:min(400px,100vw - 290px)}#mode button{min-width:62px;padding:0 8px}}
-@media (max-height:480px){#menu{grid-template-columns:1fr 1fr auto;max-width:640px}#about{bottom:72px;max-width:640px}}
+@media (max-height:480px){#menu{grid-template-columns:1fr auto;max-width:640px}#about{bottom:72px;max-width:640px}}

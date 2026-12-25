@@ -4,14 +4,14 @@ import { createCover } from './cover.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 const TEXT = {
-  en: { lead: 'A camera that finds people and breaks only them. Everything else stays as it is.', how: 'YOLO draws a rectangle around each person. Inside it the picture breaks, holds, and comes back.', start: 'Open camera', pick: 'Use a video file',
-    privacy: 'Everything is processed on this device. No image is sent anywhere.', amount: 'Glitch', adjust: 'Glitch amount', color: 'Color', flip: 'Switch camera', back: 'Back', video: 'Video', photo: 'Photo', mode: 'Mode', zoom: 'Zoom', sound: 'Record sound', shoot: 'Take photo', rec: 'Record', stop: 'Stop recording', last: 'Your shots', camera: 'Back to camera', prev: 'Previous', next: 'Next', first: 'The first time takes a little longer. After that it opens quickly.', nobody: 'Point it at people', where: 'Tap the thumbnail to save your shot', nomic: 'Microphone access was refused. Recording without sound.', choosing: 'Waiting for the video', opening: 'Loading video', discard: 'Delete', save: 'Save',
+  en: { lead: 'A camera that finds people and breaks only them. Everything else stays as it is.', how: 'YOLO draws a rectangle around each person. Inside it the picture breaks, holds, and comes back.', start: 'Open camera',
+    privacy: 'Everything is processed on this device. No image is sent anywhere.', amount: 'Glitch', adjust: 'Glitch amount', color: 'Color', flip: 'Switch camera', back: 'Back', video: 'Video', photo: 'Photo', mode: 'Mode', sound: 'Record sound', shoot: 'Take photo', rec: 'Record', stop: 'Stop recording', last: 'Your shots', camera: 'Back to camera', prev: 'Previous', next: 'Next', first: 'The first time takes a little longer. After that it opens quickly.', nobody: 'Point it at people', where: 'Tap the thumbnail to save your shot', nomic: 'Microphone access was refused. Recording without sound.', discard: 'Delete', save: 'Save',
     looks: ['None', 'Neon', 'Cold', 'Amber', 'Green', 'Mono'], loading: p => `Loading detector ${p}%`, warming: 'Starting detector', failed: 'The detector could not start. Open the camera again to retry.',
-    denied: 'Camera access was refused. Allow it in the browser settings, then try again.', nocam: 'No camera was found. You can use a video file instead.', badfile: 'This video could not be played.', norec: 'Recording is not supported in this browser.', gl: 'This browser does not support WebGL2.' },
-  ja: { lead: '人を検出し、その部分だけを壊すカメラ。それ以外の風景はそのまま写る。', how: 'YOLOが人を四角く囲み、その内側の像だけが、壊れたり、元に戻ったりを繰り返す。', start: 'カメラを起動', pick: '動画ファイルを使う',
-    privacy: '処理はすべてこの端末の中で行われ、映像が外部に送信されることはありません。', amount: 'かかり具合', adjust: 'グリッチのかかり具合', color: '色味', flip: 'カメラを切り替え', back: '戻る', video: 'ビデオ', photo: '写真', mode: 'モード', zoom: 'ズーム', sound: '音声を録音', shoot: '写真を撮る', rec: '録画', stop: '録画を停止', last: '撮ったもの', camera: 'カメラに戻る', prev: '前へ', next: '次へ', first: '初回は準備に少し時間がかかります。次からはすぐに開きます。', nobody: '人にカメラを向けてください', where: '保存はサムネイルから', nomic: 'マイクが使えないため、音声なしで録画します。', choosing: '動画の受け取りを待っています', opening: '動画を読み込み中', discard: '削除', save: '保存',
+    denied: 'Camera access was refused. Allow it in the browser settings, then try again.', nocam: 'No camera was found.', norec: 'Recording is not supported in this browser.', gl: 'This browser does not support WebGL2.' },
+  ja: { lead: '人を検出し、その部分だけを壊すカメラ。それ以外の風景はそのまま写る。', how: 'YOLOが人を四角く囲み、その内側の像だけが、壊れたり、元に戻ったりを繰り返す。', start: 'カメラを起動',
+    privacy: '処理はすべてこの端末の中で行われ、映像が外部に送信されることはありません。', amount: 'かかり具合', adjust: 'グリッチのかかり具合', color: '色味', flip: 'カメラを切り替え', back: '戻る', video: 'ビデオ', photo: '写真', mode: 'モード', sound: '音声を録音', shoot: '写真を撮る', rec: '録画', stop: '録画を停止', last: '撮ったもの', camera: 'カメラに戻る', prev: '前へ', next: '次へ', first: '初回は準備に少し時間がかかります。次からはすぐに開きます。', nobody: '人にカメラを向けてください', where: '保存はサムネイルから', nomic: 'マイクが使えないため、音声なしで録画します。', discard: '削除', save: '保存',
     looks: ['なし', 'ネオン', '寒色', '琥珀', '緑', '白黒'], loading: p => `検出モデルを読み込み中 ${p}%`, warming: '検出を準備中', failed: '検出を開始できませんでした。もう一度カメラを開いてください。',
-    denied: 'カメラの使用が許可されていません。ブラウザの設定で許可してから、もう一度お試しください。', nocam: 'カメラが見つかりません。動画ファイルを使うこともできます。', badfile: 'この動画は再生できませんでした。', norec: 'このブラウザは録画に対応していません。', gl: 'このブラウザはWebGL2に対応していません。' },
+    denied: 'カメラの使用が許可されていません。ブラウザの設定で許可してから、もう一度お試しください。', nocam: 'カメラが見つかりません。', norec: 'このブラウザは録画に対応していません。', gl: 'このブラウザはWebGL2に対応していません。' },
 };
 let lang = 'en', note = null;
 const say = (k, a) => { note = k && [k, a]; const v = k ? TEXT[lang][k] : ''; $('note').textContent = typeof v === 'function' ? v(a) : v; };
@@ -20,8 +20,8 @@ const say = (k, a) => { note = k && [k, a]; const v = k ? TEXT[lang][k] : ''; $(
 const S = { noise: .85, size: .45, amount: .6, look: 0, time: 0 };
 const video = $('src'), view = $('view');
 const flicker = createFlicker(), movie = () => document.body.classList.contains('movie');
-let zoom = 1, sound = false, ultra = null, wide = false, broken = false, retries = 0, lonely = 0; // ultra: id of the 0.5x camera, wide: it is in use
-let R, facing = 'environment', stream = null, running = false, still = null, srcUrl = null;
+let zoom = 1, sound = true, broken = false, retries = 0, lonely = 0;
+let R, facing = 'environment', stream = null, running = false, still = null;
 let ready = false, backend = '', fixed = null, busy = false, latency = 0, live = false, id = 0;
 const cap = document.createElement('canvas'), cx = cap.getContext('2d', { alpha: false });
 const small = document.createElement('canvas'), sx = small.getContext('2d', { willReadFrequently: true, alpha: false });
@@ -36,7 +36,7 @@ addEventListener('pagehide', () => store.set('glitch-running', null));
 let worker, prefer = q.get('backend') || (safari ? 'safari' : crashed ? 'wasm' : 'gpu'), watchdog = 0, detected = 0;
 const cpu = () => prefer === 'wasm' || prefer === 'safari';
 function restart() { // the GPU hung or gave nonsense: begin again on the CPU. The CPU gets one more chance too.
-  if (cpu() && retries++) { broken = true; worker?.terminate(); clearTimeout(watchdog); if (running || stage) leave(true); return say('failed'); }
+  if (cpu() && retries++) { broken = true; worker?.terminate(); clearTimeout(watchdog); if (running || stage) leave(); return say('failed'); }
   if (!cpu()) prefer = 'wasm';
   ready = busy = false; startDetector(); if (running && !stage) show('detector');
 }
@@ -69,14 +69,14 @@ function onDetector({ data: d }) {
 
 // ---- picture
 let shape = 1; // width / height of the picture
-function layout() { // photo 4:3, video 16:9, as phones do; a file keeps its own shape
+function layout() { // photo 4:3, video 16:9, as phones do
   if (recorder || $('bar').hidden) return;
   const W = innerWidth, H = innerHeight, tall = H >= W, bar = tall ? $('bar').offsetHeight : $('bar').offsetWidth, top = $('top').offsetHeight;
-  const [vw, vh] = srcSize(), own = !stream && !still && vw, r = movie() ? 16 / 9 : 4 / 3, a = own ? vw / vh : tall ? 1 / r : r;
+  const r = movie() ? 16 / 9 : 4 / 3, a = tall ? 1 / r : r;
   let w, h, x, y;
   if (tall) {
-    h = Math.min(H, W / a); w = own ? h * a : W; x = (W - w) / 2;
-    y = own ? Math.max(0, Math.min((H - bar - h + top) / 2, H - h)) : movie() ? Math.min(top, H - h) : Math.max(0, Math.min(top, H - h - bar));
+    h = Math.min(H, W / a); w = W; x = 0;
+    y = movie() ? Math.min(top, H - h) : Math.max(0, Math.min(top, H - h - bar));
   } else { h = Math.min(H, (W - bar) / a); w = h * a; x = (W - bar - w) / 2; y = (H - h) / 2; }
   shape = w / h; Object.assign($('frame').style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
 }
@@ -100,7 +100,7 @@ function fit() {
 }
 function grab() {
   const [vw, vh] = srcSize(); if (!vw) return false;
-  const s = Math.max(cap.width / vw, cap.height / vh) * zoom, w = vw * s, h = vh * s, mirror = stream && !wide && facing === 'user';
+  const s = Math.max(cap.width / vw, cap.height / vh) * zoom, w = vw * s, h = vh * s, mirror = stream && facing === 'user';
   cx.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? cap.width : 0, 0);
   cx.drawImage(still || video, (cap.width - w) / 2, (cap.height - h) / 2, w, h);
   return true;
@@ -141,52 +141,35 @@ function open() {
   running = true; fresh = false; id++; awake(); latency = 0; live = false; flicker.reset(); view.style.visibility = 'hidden';
   video.className = stream && facing === 'user' ? 'mirror' : '';
   $('intro').hidden = true; $('bar').hidden = $('top').hidden = false;
-  $('flip').classList.toggle('gone', !stream); $('sound').hidden = !stream; layout(); lenses(); say(null);
+  layout(); say(null);
 }
-function stop() { stream?.getTracks().forEach(t => t.stop()); stream = null; if (srcUrl) URL.revokeObjectURL(srcUrl); srcUrl = null; video.removeAttribute('src'); video.srcObject = null; }
-async function camera(lens) {
+function stop() { stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; }
+async function camera() {
   if (broken || !worker) startDetector();
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(lens ? { deviceId: { exact: lens } } : { facingMode: facing }), width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
-    stop(); stream = s; wide = !!lens; zoom = 1; video.srcObject = s; await video.play();
-    const all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
-    ultra = all.find(d => d.kind === 'videoinput' && /ultra.?wide|超広角/i.test(d.label))?.deviceId || null;
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+    stop(); stream = s; zoom = 1; video.srcObject = s; await video.play();
     if (running) return open(); // only the lens or the side has changed
     show('detector'); begin();
-  } catch (e) { console.error(e); if (lens) return camera(); if (!stream && running) home(); say(e.name === 'NotAllowedError' ? 'denied' : 'nocam'); }
+  } catch (e) { console.error(e); if (!stream && running) home(); say(e.name === 'NotAllowedError' ? 'denied' : 'nocam'); }
 }
 
-// ---- loading a video file: choosing -> video -> detector -> first detection. The camera starts at 'detector'; nothing can be touched before the end.
-let stage = null, job = 0;
+// ---- loading: detector -> first detection. Nothing can be touched before the end.
+let stage = null;
 function show(s) { stage = s; $('load').hidden = !s; paint(); }
 function paint() {
   if (!stage) return;
   const p = stage === 'detector' && detected < 1 ? Math.round(detected * 100) : null; // a number only where there is one
   const T = TEXT[lang];
-  $('hint').hidden = stage !== 'detector'; $('stage').textContent = stage === 'choosing' ? T.choosing : stage === 'video' ? T.opening : p === null ? T.warming : T.loading(p);
+  $('hint').hidden = stage !== 'detector'; $('stage').textContent = p === null ? T.warming : T.loading(p);
   $('track').className = p === null ? 'wait' : ''; $('track').firstElementChild.style.width = p === null ? '' : p + '%';
   p === null ? $('track').removeAttribute('aria-valuenow') : $('track').setAttribute('aria-valuenow', p);
 }
-function pick() { show('choosing'); $('file').click(); }
-function leave(all) { // back to the start screen
-  const chosen = all === true || stage !== 'choosing'; job++; show(null);
-  if (chosen) home();
-}
+function leave() { show(null); home(); }
 function home() { running = false; stop(); say(null); lock?.release().catch(() => {}); lock = null; tray(null); $('bar').hidden = $('top').hidden = true; $('intro').hidden = false; store.set('glitch-running', null); clearTimeout(calm); cap.width = cap.height = 1; R?.resize(2, 2); showCover(); }
-async function file(f) {
-  if (!f) return show(null);
-  const me = ++job;
-  if (broken || !worker) startDetector();
-  running = false; stop(); say(null); show('video'); srcUrl = URL.createObjectURL(f); video.src = srcUrl;
-  try {
-    await video.play(); // also makes phones decode the first frame
-    if (me !== job) return;
-    video.pause(); show('detector'); begin();
-  } catch { if (me === job) { leave(); say('badfile'); } }
-}
 function begin() {
   if (stage !== 'detector' || !ready) return;
-  show('first'); if (srcUrl) video.currentTime = 0; open(); video.play().catch(() => {});
+  show('first'); open(); video.play().catch(() => {});
 }
 
 // ---- recording
@@ -224,11 +207,10 @@ async function startRecording() {
   const type = [mic ? 'video/mp4;codecs=avc1.42E01E,mp4a.40.2' : 'video/mp4;codecs=avc1.42E01E', 'video/mp4', mic ? 'video/webm;codecs=vp9,opus' : 'video/webm;codecs=vp9', 'video/webm'].find(t => window.MediaRecorder?.isTypeSupported(t));
   if (!type || !view.captureStream) { mic?.getTracks().forEach(t => t.stop()); return say('norec'); }
   const out = view.captureStream(30); mic?.getAudioTracks().forEach(t => out.addTrack(t));
-  if (srcUrl) { video.loop = false; video.currentTime = 0; video.onended = () => recorder?.stop(); video.play().catch(() => {}); } // a file is recorded once, from start to end
   const parts = [], r = new MediaRecorder(out, { mimeType: type, videoBitsPerSecond: 14e6 }); // noise needs bits
   r.ondataavailable = e => e.data.size && parts.push(e.data);
   r.onstop = () => {
-    out.getTracks().forEach(t => t.stop()); recorder = null; video.loop = true; video.onended = null; document.body.classList.remove('recording'); $('clock').hidden = true; shutter(); layout(); if (running) video.play().catch(() => {});
+    out.getTracks().forEach(t => t.stop()); recorder = null; document.body.classList.remove('recording'); $('clock').hidden = true; shutter(); layout(); if (running) video.play().catch(() => {});
     if (!parts.length) return;
     result(new Blob(parts, { type: type.split(';')[0] }));
   };
@@ -265,8 +247,7 @@ TEXT.en.looks.forEach((_, i) => {
 });
 $('lang').onclick = () => setLang(lang === 'en' ? 'ja' : 'en');
 $('start').onclick = () => camera();
-$('pick').onclick = pick; $('back').onclick = leave; $('file').oncancel = () => show(null);
-$('file').onchange = e => { file(e.target.files[0]); e.target.value = ''; };
+$('back').onclick = leave;
 $('flip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; stream?.getTracks().forEach(t => t.stop()); camera(); };
 function shutter() { $('shutter').setAttribute('aria-label', TEXT[lang][recorder ? 'stop' : movie() ? 'rec' : 'shoot']); }
 function setMode(m) { // 0 video, 1 photo
@@ -275,10 +256,9 @@ function setMode(m) { // 0 video, 1 photo
 }
 [...$('mode').children].forEach((b, i) => b.onclick = () => setMode(i));
 $('shutter').onclick = () => movie() ? record() : photo();
-// one tray at a time; the zoom buttons make room for it
+// one tray at a time
 function tray(name) {
   for (const [b, t] of [['color', 'looks'], ['adjust', 'panel']]) { const on = t === name && $(t).hidden; $(t).hidden = !on; $(b).setAttribute('aria-expanded', on); }
-  $('zoom').hidden = !$('looks').hidden || !$('panel').hidden;
   if (!$('looks').hidden) swatches();
 }
 $('color').onclick = () => tray('looks'); $('adjust').onclick = () => tray('panel');
@@ -295,20 +275,10 @@ let kept = {}; try { kept = JSON.parse(store.get('glitch')) || {}; } catch {}
 const amount = v => { S.amount = v; $('amount').value = v; $('value').textContent = Math.round(v * 100) + '%'; };
 amount(typeof kept.amount === 'number' ? kept.amount : S.amount);
 $('amount').oninput = e => { amount(kept.amount = +e.target.value); store.set('glitch', JSON.stringify(kept)); };
-$('sound').onclick = () => { sound = !sound; $('sound').setAttribute('aria-pressed', sound); };
+$('sound').setAttribute('aria-pressed', sound); $('sound').onclick = () => { sound = !sound; $('sound').setAttribute('aria-pressed', sound); };
 $('home').onclick = home;
-// zoom: buttons, pinch or scroll
-const factor = () => zoom * (wide ? .5 : 1);
-function lenses() {
-  const steps = ultra && facing === 'environment' ? [.5, 1, 2, 3] : [1, 2, 3], now = factor(), on = steps.findLastIndex(z => now >= z - .01);
-  $('zoom').replaceChildren(...steps.map((z, i) => {
-    const b = document.createElement('button'), f = i === on ? now : z; b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === on);
-    b.textContent = (f < 1 ? f.toFixed(1).slice(1) : String(+f.toFixed(1))) + (i === on ? '×' : '');
-    b.onclick = async () => { if (z < 1 !== wide) { stream?.getTracks().forEach(t => t.stop()); await camera(z < 1 ? ultra : undefined); } setZoom(z / (wide ? .5 : 1)); };
-    return b;
-  }));
-}
-const setZoom = z => { zoom = Math.min(wide ? 10 : 5, Math.max(1, z)); lenses(); };
+// pinch or scroll to zoom
+let zoomT; const setZoom = z => { zoom = Math.min(5, Math.max(1, z)); $('note').textContent = zoom.toFixed(1) + '×'; clearTimeout(zoomT); zoomT = setTimeout(() => note ? say(...note) : say(null), 900); };
 const fingers = new Map(); let grip = 0, from = null;
 const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
 view.onpointerdown = e => { fingers.set(e.pointerId, [e.clientX, e.clientY]); from = fingers.size === 1 ? [e.clientX, e.clientY] : null; if (fingers.size === 2) grip = spread() / zoom; };
@@ -337,7 +307,7 @@ let cover = null;
 function showCover() {
   if (cover) return;
   const c = $('cover').cloneNode(); $('cover').replaceWith(c); // a closed WebGL canvas cannot be used again
-  try { cover = createCover(c); } catch (e) { console.error(e); $('intro').classList.add('plain'); if (e.message === 'WebGL2') { say('gl'); $('start').disabled = $('pick').disabled = true; } }
+  try { cover = createCover(c); } catch (e) { console.error(e); $('intro').classList.add('plain'); if (e.message === 'WebGL2') { say('gl'); $('start').disabled = true; } }
 }
 $('more').onclick = () => { const h = $('about').hidden = !$('about').hidden; $('more').setAttribute('aria-expanded', !h); };
 startDetector(); lastShot(); setMode(1); setLang('en'); showCover(); requestAnimationFrame(loop);
