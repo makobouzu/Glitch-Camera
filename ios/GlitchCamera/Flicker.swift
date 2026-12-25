@@ -4,7 +4,18 @@ import CoreGraphics
 /// Rectangles are 0...1 with y downwards.
 final class Flicker {
     private struct Person {
-        var box: CGRect, seen: Double, on = true, from: Double, to: Double, tick = 0.0, cover = 1.0, strips: [CGRect] = []
+        var box: CGRect
+        var seen: Double
+        var on: Bool = true
+        var from: Double
+        var to: Double
+        var tick: Double = 0
+        var cover: Double = 1
+        var strips: [CGRect] = []
+
+        init(box: CGRect, seen: Double, from: Double, to: Double) {
+            self.box = box; self.seen = seen; self.from = from; self.to = to
+        }
     }
     private var people: [Person] = []
     static let width = 135, height = 240

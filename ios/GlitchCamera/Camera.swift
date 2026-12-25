@@ -3,7 +3,15 @@ import Photos
 import SwiftUI
 
 struct Shot: Identifiable, Equatable {
-    let id = UUID(), url: URL, thumbnail: UIImage, movie: Bool, time = Date()
+    let id: UUID
+    let url: URL
+    let thumbnail: UIImage
+    let movie: Bool
+    let time: Date
+
+    init(url: URL, thumbnail: UIImage, movie: Bool) {
+        self.id = UUID(); self.url = url; self.thumbnail = thumbnail; self.movie = movie; self.time = Date()
+    }
 }
 
 /// The camera and everything behind it. Published values change on the main thread; frames are handled on `queue`.

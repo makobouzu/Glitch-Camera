@@ -6,7 +6,15 @@ import UIKit
 /// Draws the camera picture with the glitch into a pixel buffer that can be shown, recorded and saved. Used on one queue only.
 final class Renderer {
     static let size = CGSize(width: 1080, height: 1920)
-    struct Uniforms { var aspect: Float, time: Float, noise: Float, size: Float, res: SIMD2<Float>, look: Int32, pad: Int32 = 0 }
+    struct Uniforms {
+        var aspect: Float
+        var time: Float
+        var noise: Float
+        var size: Float
+        var res: SIMD2<Float>
+        var look: Int32
+        var pad: Int32 = 0
+    }
 
     let device: MTLDevice
     private let commands: MTLCommandQueue
