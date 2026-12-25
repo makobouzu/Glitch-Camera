@@ -1,4 +1,4 @@
-// Worker: YOLO11n. In: RGBA pixels. Out: one 8-bit mask with a filled rectangle for every detected person.
+// Worker: YOLO11n. In: RGBA pixels. Out: a rectangle (0..1) for every detected person.
 
 const CONF = 0.22, IOU = 0.6, MAX = 60;
 let ort, session, model, backend, tensorBuf;
@@ -71,21 +71,18 @@ async function infer(px, w, h) {
     if (keep.length >= MAX) break;
   }
 
-  const mask = new Uint8Array(w * h);
-  for (const { b } of keep) {
+  const boxes = keep.map(({ b }) => {
     const px = (b[2] - b[0]) * .03, py = (b[3] - b[1]) * .02;
-    const x0 = Math.max(0, Math.round(b[0] - px)), x1 = Math.min(w, Math.round(b[2] + px));
-    const y0 = Math.max(0, Math.round(b[1] - py)), y1 = Math.min(h, Math.round(b[3] + py));
-    for (let y = y0; y < y1; y++) mask.fill(255, y * w + x0, y * w + x1);
-  }
+    return [Math.max(0, b[0] - px) / w, Math.max(0, b[1] - py) / h, Math.min(w, b[2] + px) / w, Math.min(h, b[3] + py) / h];
+  });
   for (const o of outs) o.dispose?.();
-  return { mask, mw: w, mh: h, count: keep.length };
+  return { boxes };
 }
 
 onmessage = async ({ data }) => {
   try {
     if (data.type === 'init') return await init(data.prefer);
     const t = performance.now(), r = await infer(new Uint8ClampedArray(data.px), data.w, data.h);
-    postMessage({ type: 'mask', id: data.id, ms: performance.now() - t, ...r }, [r.mask.buffer]);
+    postMessage({ type: 'boxes', id: data.id, ms: performance.now() - t, ...r });
   } catch (e) { postMessage({ type: 'error', id: data.id, message: String(e?.message || e) }); }
 };

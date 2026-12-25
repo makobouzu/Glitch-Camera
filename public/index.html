@@ -13,10 +13,39 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<video id="src" playsinline muted loop></video>
-<canvas id="view"></canvas>
+<div id="frame">
+  <video id="src" playsinline muted loop></video>
+  <canvas id="view"></canvas>
+  <div id="found" aria-hidden="true"></div>
+  <i id="blink"></i>
+</div>
+
+<header id="top" hidden>
+  <button id="home" type="button" data-a="back"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <p id="clock" hidden></p>
+  <button id="sound" type="button" data-a="sound" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="off" d="M4 3l16 18"/></svg></button>
+</header>
 <p id="note" role="status"></p>
-<p id="clock" hidden></p>
+
+<nav id="bar" hidden>
+  <div id="over">
+    <div id="zoom" role="radiogroup" data-a="zoom"></div>
+    <section id="looks" class="tray" role="radiogroup" data-a="color" hidden></section>
+    <section id="panel" class="tray" hidden>
+      <label><span data-t="amount">Glitch</span><input id="amount" type="range" min="0" max="1" step="0.01" value="0.6"><output id="value" for="amount"></output></label>
+    </section>
+  </div>
+  <div class="shoot">
+    <button id="color" class="round" type="button" data-a="color" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.6" r="5"/><circle cx="8.4" cy="14.8" r="5"/><circle cx="15.6" cy="14.8" r="5"/></svg></button>
+    <button id="shutter" type="button"><i></i></button>
+    <button id="adjust" class="round" type="button" data-a="adjust" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h6M15 7h5M4 17h3M12 17h8"/><circle cx="12.5" cy="7" r="2.4"/><circle cx="9.5" cy="17" r="2.4"/></svg></button>
+  </div>
+  <div class="modes">
+    <button id="last" class="round" type="button" data-a="last"></button>
+    <div id="mode" role="radiogroup" data-a="mode"><button type="button" role="radio" data-t="video">Video</button><button type="button" role="radio" data-t="photo">Photo</button></div>
+    <button id="flip" class="round" type="button" data-a="flip"><svg viewBox="0 0 24 24"><path d="M5 10a7.4 7.4 0 0 1 13.4-2M19 14a7.4 7.4 0 0 1-13.4 2"/><path d="M19.2 3.8v4.6h-4.6M4.8 20.2v-4.6h4.6"/></svg></button>
+  </div>
+</nav>
 
 <main id="intro">
   <canvas id="cover" aria-hidden="true"></canvas>
@@ -28,52 +57,30 @@
     <button id="more" type="button" aria-expanded="false" aria-controls="about">About</button>
   </div>
   <section id="about" hidden>
-    <p data-t="lead">A camera that finds people and breaks only them. Everything else stays as it is.</p>
-    <p data-t="how">YOLO draws a rectangle around each person. Inside it the picture is replaced by torn and stretched pieces of the surroundings.</p>
-    <p data-t="privacy">Everything is processed on this device. No image is sent anywhere.</p>
+    <p data-t="lead"></p>
+    <p data-t="how"></p>
+    <p data-t="privacy"></p>
     <p>makobouzu (Makoto Amano), 2026</p>
     <p><a href="https://github.com/makobouzu/Glitch-Camera" target="_blank" rel="noopener">Source code (AGPL-3.0)</a></p>
   </section>
 </main>
 
-<section id="panel" hidden>
-  <div class="pick"><span data-t="type">Type</span><div id="type" role="radiogroup" aria-label="Glitch type"><button type="button" role="radio">1</button><button type="button" role="radio">2</button><button type="button" role="radio">3</button></div></div>
-  <label><span data-t="mix">Opacity</span><input id="mix" type="range" min="0" max="1" step="0.01" value="1"></label>
-  <label><span data-t="noise">Glitch</span><input id="noise" type="range" min="0" max="1" step="0.01" value="0.75"></label>
-  <label><span data-t="size">Block size</span><input id="size" type="range" min="0" max="1" step="0.01" value="0.45"></label>
-  <label><span data-t="speed">Speed</span><input id="speed" type="range" min="0" max="2" step="0.01" value="1"></label>
-  <div class="row">
-    <button id="bars" type="button" aria-pressed="false">2.39:1</button>
-    <button id="mask" type="button" aria-pressed="false" data-t="mask">Show mask</button>
-    <button id="sound" type="button" aria-pressed="false" data-t="sound">Sound</button>
-    <button id="pick2" type="button" data-t="file">Video file</button>
-  </div>
-</section>
-
-<nav id="bar" hidden>
-  <div id="looks" role="radiogroup" aria-label="Color"></div>
-  <div class="row">
-    <button id="home" type="button" data-t="back">Back</button>
-    <button id="adjust" type="button" aria-expanded="false" data-t="adjust">Adjust</button>
-    <button id="rec" type="button" aria-label="Record"><i></i></button>
-    <button id="photo" type="button" data-t="photo">Photo</button>
-    <button id="flip" type="button" data-t="flip">Flip</button>
-  </div>
-</nav>
-
 <section id="load" hidden>
   <p id="stage" role="status"></p>
   <div id="track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <p id="hint" data-t="first"></p>
   <button id="back" type="button" data-t="back">Back</button>
 </section>
 
 <section id="result" hidden>
-  <video id="clip" playsinline loop controls></video>
-  <img id="shot" alt="" hidden>
-  <div class="row">
-    <button id="discard" type="button" data-t="discard">Discard</button>
-    <button id="save" type="button" data-t="save">Save</button>
-  </div>
+  <header><button id="close" type="button" data-a="camera"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><p id="nth"></p></header>
+  <div id="stagebox"><video id="clip" playsinline loop controls></video><img id="shot" alt="" hidden></div>
+  <footer>
+    <button id="save" class="round" type="button" data-a="save"><svg viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-4 4 4M7.5 10.5H5.5v10h13v-10h-2"/></svg></button>
+    <button id="prev" class="round" type="button" data-a="prev"><svg viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg></button>
+    <button id="next" class="round" type="button" data-a="next"><svg viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg></button>
+    <button id="discard" class="round" type="button" data-a="discard"><svg viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5v-2.5h5v2.5M6.5 6.5l1 14h9l1-14M10.3 10.5v6M13.7 10.5v6"/></svg></button>
+  </footer>
 </section>
 
 <input id="file" type="file" accept="video/*" hidden>
