@@ -20,6 +20,10 @@ Run: `npm install && npm run build && npm start` (the camera needs https or loca
 
 Embed: `<iframe src="https://glitch-camera.vercel.app" allow="camera; microphone; web-share">`
 
+## iPhone app
+
+`ios/` is a native version (Swift, Metal, iOS 17 or later). It finds people with Apple's Vision framework, so it contains no YOLO. Open `ios/GlitchCamera.xcodeproj` in Xcode 16 or later.
+
 ## License
 
 Copyright (C) 2026 makobouzu (Makoto Amano). GNU Affero General Public License v3.0, see `LICENSE`.

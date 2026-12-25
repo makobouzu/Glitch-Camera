@@ -6,3 +6,6 @@ public/check.*
 public/test.jpg
 .vercel
 public/source.tar.gz
+ios/build
+xcuserdata
+.DS_Store

@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "The camera picture is shown on screen, and the people in it are found and glitched on this device.";
+"NSMicrophoneUsageDescription" = "The microphone records the sound of your videos. You can turn it off.";
+"NSPhotoLibraryAddUsageDescription" = "The photos and videos you take are saved in the Photos app.";

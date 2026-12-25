@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "カメラの映像を画面に表示し、写っている人をこの端末の中で見つけてグリッチをかけるために使います。";
+"NSMicrophoneUsageDescription" = "ビデオの音声を録音するために使います。オフにすることもできます。";
+"NSPhotoLibraryAddUsageDescription" = "撮った写真とビデオを写真アプリに保存するために使います。";

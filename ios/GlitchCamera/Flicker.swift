@@ -1,0 +1,85 @@
+import CoreGraphics
+
+/// The glitch comes and goes. Every person has a clock of their own; between "clear" and "broken" the rectangle stutters in strips.
+/// Rectangles are 0...1 with y downwards.
+final class Flicker {
+    private struct Person {
+        var box: CGRect, seen: Double, on = true, from: Double, to: Double, tick = 0.0, cover = 1.0, strips: [CGRect] = []
+    }
+    private var people: [Person] = []
+    static let width = 135, height = 240
+    private var map = [UInt8](repeating: 0, count: width * height)
+
+    private func rnd(_ a: Double, _ b: Double) -> Double { .random(in: a...b) }
+
+    private func gap(_ a: CGRect, _ b: CGRect) -> Double {
+        let size = max(0.04, (a.width + a.height + b.width + b.height) / 4)
+        return hypot(a.midX - b.midX, a.midY - b.midY) / size
+    }
+
+    func reset() { people = [] }
+
+    func update(_ boxes: [CGRect], at t: Double) {
+        var left = Array(people.indices)
+        for box in boxes {
+            let near = left.map { ($0, gap(people[$0].box, box)) }.min { $0.1 < $1.1 }
+            if let (i, d) = near, d < 0.9 {
+                left.removeAll { $0 == i }
+                people[i].box = box; people[i].seen = t
+            } else { // whoever appears is glitched at once
+                people.append(Person(box: box, seen: t, from: t, to: t + rnd(0.9, 1.8)))
+            }
+        }
+        people.removeAll { t - $0.seen > 0.35 } // one missed frame is not a disappearance
+    }
+
+    /// amount 0: nobody is glitched. 1: always. Between: that share of the time, coming and going.
+    func draw(at t: Double, amount: Double, calm: Bool) -> [UInt8] {
+        for i in map.indices { map[i] = 0 }
+        guard amount > 0.015 else { return map }
+        for i in people.indices {
+            if amount > 0.985 { fill(people[i].box); continue }
+            step(&people[i], t, amount, calm)
+            let p = people[i]
+            if p.cover == 1 { fill(p.box) } else {
+                for s in p.strips {
+                    fill(CGRect(x: p.box.minX + s.minX * p.box.width, y: p.box.minY + s.minY * p.box.height,
+                                width: s.width * p.box.width, height: s.height * p.box.height))
+                }
+            }
+        }
+        return map
+    }
+
+    private func step(_ p: inout Person, _ t: Double, _ amount: Double, _ calm: Bool) {
+        if t >= p.to || p.to - t > 6 * max(0.2, p.on ? amount : 1 - amount) { // the second case: the dial was moved
+            p.on.toggle(); p.from = t
+            p.to = t + max(0.12, 3.4 * (p.on ? amount : 1 - amount) * rnd(0.4, 1.6))
+        }
+        guard t >= p.tick else { return }
+        p.tick = t + (calm ? 0.4 : rnd(0.05, 0.13))
+        let edge = min(t - p.from, p.to - t) < 0.28 && !calm
+        if p.on { p.cover = edge ? [0.15, 0.35, 0.6, 1].randomElement()! : (rnd(0, 1) < 0.1 ? 0.65 : 1) }
+        else { p.cover = rnd(0, 1) < 0.07 ? 0.12 : 0 }
+        p.strips = p.cover > 0 && p.cover < 1 ? strips(p.cover) : []
+    }
+
+    /// Uneven strips; each one is there or not.
+    private func strips(_ cover: Double) -> [CGRect] {
+        var out: [CGRect] = [], y = 0.0
+        while y < 1 {
+            let e = min(1, y + rnd(0.02, 0.16) + 0.004)
+            if rnd(0, 1) < cover { out.append(CGRect(x: rnd(0, 1) < 0.3 ? rnd(-0.12, 0.12) : 0, y: y, width: 1, height: e - y)) }
+            y = e
+        }
+        return out
+    }
+
+    private func fill(_ r: CGRect) {
+        let w = Self.width, h = Self.height
+        let x0 = max(0, Int((r.minX * Double(w)).rounded())), x1 = min(w, Int((r.maxX * Double(w)).rounded()))
+        let top = Int((r.minY * Double(h)).rounded()), y0 = max(0, top), y1 = min(h, max(Int((r.maxY * Double(h)).rounded()), top + 1))
+        guard x1 > x0, y1 > y0 else { return }
+        for y in y0..<y1 { for x in x0..<x1 { map[y * w + x] = 255 } }
+    }
+}

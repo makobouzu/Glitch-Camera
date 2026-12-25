@@ -1,0 +1,34 @@
+name: iOS
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          for sdk in iphonesimulator iphoneos; do
+            xcodebuild -project GlitchCamera.xcodeproj -target GlitchCamera -configuration Release -sdk $sdk SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee log.txt | grep -E "error:|warning:|BUILD" | sort -u \
+              | sed -E 's#^.*/ios/(GlitchCamera/[^:]+):([0-9]+):([0-9]+): (error|warning): (.*)#::\4 file=ios/\1,line=\2::\5#' || { tail -40 log.txt; exit 1; }
+            grep -q "BUILD SUCCEEDED" log.txt
+          done
+      - name: Run in the simulator
+        working-directory: ios
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPhone' in d['name'] and 'Pro' in d['name']][-1])")
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id"
+          xcrun simctl install "$id" build/Release-iphonesimulator/GlitchCamera.app
+          xcrun simctl launch "$id" com.makobouzu.glitchcamera; mkdir shots
+          for i in 1 2 3; do sleep 8; xcrun simctl io "$id" screenshot shots/$i.png; done
+          xcrun simctl spawn "$id" launchctl list | grep -q com.makobouzu.glitchcamera && echo "::notice::the app is still running"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screens, path: ios/shots }
