@@ -18,7 +18,7 @@ let lang = 'en', note = null;
 const say = (k, a) => { note = k && [k, a]; const v = k ? TEXT[lang][k] : ''; $('note').textContent = typeof v === 'function' ? v(a) : v; };
 
 // ---- state
-const S = { noise: .85, size: .45, amount: .6, look: 1, time: 0 };
+const S = { noise: .85, size: .45, amount: .5, look: 1, time: 0 };
 const video = $('src'), view = $('view');
 const flicker = createFlicker(), movie = () => document.body.classList.contains('movie');
 let zoom = 1, sound = true, broken = false, retries = 0, lonely = 0;
@@ -70,6 +70,7 @@ function onDetector({ data: d }) {
 
 // ---- picture
 let shape = 1; // width / height of the picture
+const desk = matchMedia('(min-width:900px) and (min-height:500px) and (orientation:landscape)'); // a computer or a large tablet: the controls lie on the picture
 function layout() { // 16:9 for photos and videos alike, so the view stays put when the mode changes
   if (recorder || $('bar').hidden) return;
   const W = innerWidth, H = innerHeight, tall = H >= W, bar = tall ? $('bar').offsetHeight : $('bar').offsetWidth, top = $('top').offsetHeight;
@@ -78,7 +79,8 @@ function layout() { // 16:9 for photos and videos alike, so the view stays put w
   if (tall) {
     h = Math.min(H, W / a); w = W; x = 0;
     y = Math.min(top, H - h);
-  } else { h = Math.min(H, (W - bar) / a); w = h * a; x = (W - bar - w) / 2; y = (H - h) / 2; }
+  } else if (desk.matches) { h = Math.min(H, W / a); w = h * a; x = (W - w) / 2; y = (H - h) / 2; $('bar').style.setProperty('--w', w + 'px'); $('bar').style.setProperty('--y', y + 'px'); }
+  else { h = Math.min(H, (W - bar) / a); w = h * a; x = (W - bar - w) / 2; y = (H - h) / 2; }
   shape = w / h; Object.assign($('frame').style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
 }
 addEventListener('resize', layout);
@@ -121,9 +123,13 @@ function loop(t) {
     if (!ready || live) { if (grab()) { R.setFrame(cap); fresh = true; if (ready && !busy) detect(); } }
     else if (ready && !busy && grab()) detect();
   }
-  if (fresh) { S.time += dt / 1000 * (calmMotion.matches ? .3 : 1);
+  if (fresh) { S.time += dt / 1000 * (calmMotion.matches ? .3 : 1 + .6 * Math.max(0, S.amount * 2 - 1));
     const mw = Math.max(1, cap.width >> 2), mh = Math.max(1, cap.height >> 2);
-    R.setMask(flicker.draw(t / 1000, S.amount, mw, mh, calmMotion.matches), mw, mh); R.render(S); view.style.visibility = ''; }
+    // Up to the middle of the dial the glitch comes more and more often (95% of the time at 50). From there on it also gets wilder.
+    const v = S.amount, wild = Math.max(0, v * 2 - 1), share = v <= .5 ? v * 1.9 : Math.min(1, .95 + wild * .1);
+    S.noise = .85 + .75 * wild;
+    R.setMask(flicker.draw(t / 1000, share, mw, mh, calmMotion.matches, wild * .16), mw, mh); R.render(S);
+    broken_?.port.postMessage(flicker.level * (.35 + .65 * v)); view.style.visibility = ''; }
   if (recorder) $('clock').textContent = new Date(performance.now() - recStart).toISOString().slice(14, 19);
 }
 
@@ -143,6 +149,8 @@ async function camera() {
   try {
     const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
     stop(); stream = s; zoom = 1; video.srcObject = s; await video.play();
+    const eyes = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === 'videoinput').length;
+    $('flip').classList.toggle('gone', eyes === 1);
     if (running) return open(); // only the lens or the side has changed
     begin();
   } catch (e) { console.error(e); fail(e.name === 'NotAllowedError' ? 'denied' : 'nocam'); }
@@ -225,16 +233,28 @@ async function record() {
   if (starting || !fresh) return;
   starting = true; try { await startRecording(); } finally { starting = false; }
 }
+let audio = null, broken_ = null; // broken_: the node that breaks the sound while a recording runs
+async function wreck(mic) { // the microphone through sound.js. Without AudioWorklet the plain sound is recorded.
+  try {
+    if (!audio.ready) { await audio.audioWorklet.addModule('./sound.js'); audio.ready = true; }
+    await Promise.race([audio.resume(), new Promise(r => setTimeout(r, 800))]); if (audio.state !== 'running') throw new Error('audio ' + audio.state);
+    const from = audio.createMediaStreamSource(mic), to = audio.createMediaStreamDestination();
+    broken_ = new AudioWorkletNode(audio, 'glitch-sound', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit' });
+    from.connect(broken_).connect(to); return to.stream;
+  } catch (e) { console.error(e); broken_ = null; return mic; }
+}
 async function startRecording() {
-  let mic = null;
+  let mic = null, heard = null;
+  if (sound && stream) try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} // must begin inside the tap
   if (sound && stream) try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch { say('nomic'); setTimeout(() => note?.[0] === 'nomic' && say(null), 4000); }
   const type = [mic ? 'video/mp4;codecs=avc1.42E01E,mp4a.40.2' : 'video/mp4;codecs=avc1.42E01E', 'video/mp4', mic ? 'video/webm;codecs=vp9,opus' : 'video/webm;codecs=vp9', 'video/webm'].find(t => window.MediaRecorder?.isTypeSupported(t));
   if (!type || !view.captureStream) { mic?.getTracks().forEach(t => t.stop()); return say('norec'); }
-  const out = view.captureStream(30); mic?.getAudioTracks().forEach(t => out.addTrack(t));
+  if (mic) heard = await wreck(mic);
+  const out = view.captureStream(30); heard?.getAudioTracks().forEach(t => out.addTrack(t));
   const parts = [], r = new MediaRecorder(out, { mimeType: type, videoBitsPerSecond: 14e6 }); // noise needs bits
   r.ondataavailable = e => e.data.size && parts.push(e.data);
   r.onstop = () => {
-    out.getTracks().forEach(t => t.stop()); recorder = null; document.body.classList.remove('recording'); $('clock').hidden = true; shutter(); layout(); if (running) video.play().catch(() => {});
+    out.getTracks().forEach(t => t.stop()); mic?.getTracks().forEach(t => t.stop()); broken_?.disconnect(); broken_ = null; audio?.suspend(); recorder = null; document.body.classList.remove('recording'); $('clock').hidden = true; shutter(); layout(); if (running) video.play().catch(() => {});
     if (!parts.length) return;
     result(new Blob(parts, { type: type.split(';')[0] }));
   };
@@ -302,9 +322,9 @@ function swatches() { // what the camera sees right now, in every color
 }
 // settings are kept for the next visit on this device
 let kept = {}; try { kept = JSON.parse(store.get('glitch')) || {}; } catch {}
-if (typeof kept.amount === 'number') S.amount = kept.amount;
+if (typeof kept.level === 'number') S.amount = kept.level;
 const percent = () => { $('value').textContent = Math.round(S.amount * 100); };
-const dial = createDial($('amount'), { value: S.amount, still: calmMotion.matches, change: v => { kept.amount = S.amount = v; percent(); store.set('glitch', JSON.stringify(kept)); } });
+const dial = createDial($('amount'), { value: S.amount, still: calmMotion.matches, change: v => { kept.level = S.amount = v; percent(); store.set('glitch', JSON.stringify(kept)); } });
 percent();
 $('sound').setAttribute('aria-pressed', sound); $('sound').onclick = () => { sound = !sound; $('sound').setAttribute('aria-pressed', sound); };
 
