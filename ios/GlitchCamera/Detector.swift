@@ -1,52 +1,48 @@
+import CoreML
 import Vision
 
-/// Finds people with the detectors that are part of iOS. Two of them together: whole people, also far away,
-/// and any visible part of a person (legs, an arm, a face close to the lens).
+/// Finds people with YOLOX-S (Megvii, Apache License 2.0), converted by ios/tools/convert.py.
+/// It knows 80 kinds of things, so a laptop is a laptop and not "perhaps a person".
 final class Detector {
-    private let humans: VNDetectHumanRectanglesRequest = {
-        let r = VNDetectHumanRectanglesRequest(); r.upperBodyOnly = false; return r
-    }()
-    private let shapes: VNGeneratePersonSegmentationRequest = {
-        let r = VNGeneratePersonSegmentationRequest(); r.qualityLevel = .fast; r.outputPixelFormat = kCVPixelFormatType_OneComponent8; return r
-    }()
+    private let request: VNCoreMLRequest
+
+    init?(model url: URL? = Bundle.main.url(forResource: "People", withExtension: "mlmodelc")) {
+        let c = MLModelConfiguration(); c.computeUnits = .all
+        guard let url, let model = try? MLModel(contentsOf: url, configuration: c), let vision = try? VNCoreMLModel(for: model) else { return nil }
+        request = VNCoreMLRequest(model: vision); request.imageCropAndScaleOption = .scaleFill
+    }
 
     /// Rectangles 0...1, y downwards.
     func people(in frame: CVPixelBuffer) -> [CGRect] {
-        try? VNImageRequestHandler(cvPixelBuffer: frame, orientation: .up).perform([humans, shapes])
-        var boxes = (humans.results ?? []).filter { $0.confidence > 0.35 }.map {
-            CGRect(x: $0.boundingBox.minX, y: 1 - $0.boundingBox.maxY, width: $0.boundingBox.width, height: $0.boundingBox.height)
-        }
-        if let mask = shapes.results?.first?.pixelBuffer {
-            for blob in blobs(mask) {
-                let covered = boxes.reduce(0.0) { let i = $1.intersection(blob); return i.isNull ? $0 : $0 + i.width * i.height }
-                if covered < 0.55 * blob.width * blob.height { boxes.append(blob) }
-            }
-        }
-        let all = CGRect(x: 0, y: 0, width: 1, height: 1)
-        return boxes.map { $0.insetBy(dx: -$0.width * 0.03, dy: -$0.height * 0.02).intersection(all) }.filter { !$0.isNull }
+        find(VNImageRequestHandler(cvPixelBuffer: frame, orientation: .up)).map { $0.box }
     }
 
-    /// Connected parts of the mask, looked at on a coarse grid.
-    private func blobs(_ mask: CVPixelBuffer) -> [CGRect] {
-        CVPixelBufferLockBaseAddress(mask, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(mask, .readOnly) }
-        guard let base = CVPixelBufferGetBaseAddress(mask)?.assumingMemoryBound(to: UInt8.self) else { return [] }
-        let mw = CVPixelBufferGetWidth(mask), mh = CVPixelBufferGetHeight(mask), row = CVPixelBufferGetBytesPerRow(mask), w = 72, h = 128
-        var on = [Bool](repeating: false, count: w * h)
-        for y in 0..<h { for x in 0..<w { on[y * w + x] = base[(y * mh / h + mh / h / 2) * row + x * mw / w + mw / w / 2] > 120 } }
-        var out: [CGRect] = [], stack: [Int] = []
-        for start in 0..<(w * h) where on[start] {
-            var x0 = w, x1 = 0, y0 = h, y1 = 0, n = 0
-            on[start] = false; stack = [start]
-            while let i = stack.popLast() {
-                let x = i % w, y = i / w
-                n += 1; x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y)
-                for (u, v) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] where u >= 0 && u < w && v >= 0 && v < h && on[v * w + u] {
-                    on[v * w + u] = false; stack.append(v * w + u)
-                }
+    func find(_ picture: VNImageRequestHandler) -> [(box: CGRect, score: Float)] {
+        try? picture.perform([request])
+        guard let out = (request.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, out.dataType == .float32, out.shape.count == 2 else { return [] }
+        var found: [(box: CGRect, score: Float)] = []
+        let rows = out.shape[0].intValue, step = out.strides[0].intValue, next = out.strides[1].intValue
+        out.withUnsafeBufferPointer(ofType: Float.self) { p in
+            for i in 0..<rows {
+                let r = i * step, score = p[r + 4 * next]
+                guard score > 0.4, score > p[r + 5 * next] else { continue } // surely a person, and nothing else more likely
+                let w = CGFloat(p[r + 2 * next]), h = CGFloat(p[r + 3 * next])
+                found.append((CGRect(x: CGFloat(p[r]) - w / 2, y: CGFloat(p[r + next]) - h / 2, width: w, height: h), score))
             }
-            if n > 24 { out.append(CGRect(x: Double(x0) / Double(w), y: Double(y0) / Double(h), width: Double(x1 - x0 + 1) / Double(w), height: Double(y1 - y0 + 1) / Double(h))) }
         }
-        return out
+        var kept: [(box: CGRect, score: Float)] = []
+        for f in found.sorted(by: { $0.score > $1.score }) where kept.count < 60 {
+            let double = kept.contains { k in
+                let both = k.box.intersection(f.box); guard !both.isNull else { return false }
+                let a = both.width * both.height
+                return a / (k.box.width * k.box.height + f.box.width * f.box.height - a) > 0.55
+            }
+            if !double { kept.append(f) }
+        }
+        let all = CGRect(x: 0, y: 0, width: 1, height: 1)
+        return kept.compactMap { k in
+            let b = k.box.insetBy(dx: -k.box.width * 0.03, dy: -k.box.height * 0.02).intersection(all)
+            return b.isNull ? nil : (b, k.score)
+        }
     }
 }

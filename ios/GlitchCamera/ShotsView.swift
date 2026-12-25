@@ -85,7 +85,7 @@ private struct Movie: View {
         VideoPlayer(player: player)
             .onChange(of: playing, initial: true) {
                 if playing {
-                    try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+                    DispatchQueue.global(qos: .userInitiated).async { try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothA2DP]) }
                     if player == nil { player = AVPlayer(url: url) }
                     player?.play()
                 } else { player?.pause() }

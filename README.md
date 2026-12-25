@@ -23,7 +23,7 @@ Embed: `<iframe src="https://glitch-camera.vercel.app" allow="camera; microphone
 
 ## iPhone app
 
-`ios/` is a native version (Swift, Metal, iOS 17 or later). It finds people with Apple's Vision framework, so it contains no YOLO. Open `ios/GlitchCamera.xcodeproj` in Xcode 16 or later.
+`ios/` is a native version (Swift, Metal, iOS 17 or later). It finds people with YOLOX-S by Megvii (Apache License 2.0), converted to Core ML by `ios/tools/convert.py`; it contains nothing from Ultralytics. Open `ios/GlitchCamera.xcodeproj` in Xcode 16 or later.
 
 ## License
 

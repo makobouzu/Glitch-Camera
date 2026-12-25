@@ -22,6 +22,12 @@ jobs:
               | sed -E 's#^.*/ios/(GlitchCamera/[^:]+):([0-9]+):([0-9]+): (error|warning): (.*)#::\4 file=ios/\1,line=\2::\5#' || { tail -40 log.txt; exit 1; }
             grep -q "BUILD SUCCEEDED" log.txt
           done
+      - name: Try the detector on a photo
+        working-directory: ios/tools
+        run: |
+          curl -sSLf -o bus.jpg https://github.com/ultralytics/assets/releases/download/v0.0.0/bus.jpg
+          xcrun coremlcompiler compile ../GlitchCamera/People.mlpackage . && swiftc -O -parse-as-library ../GlitchCamera/Detector.swift check.swift -o check
+          ./check People.mlmodelc bus.jpg
       - name: Run in the simulator
         working-directory: ios
         run: |

@@ -16,7 +16,7 @@ struct Shot: Identifiable, Equatable {
 
 /// The camera and everything behind it. Published values change on the main thread; frames are handled on `queue`.
 final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
-    enum Problem { case denied, missing, notSaved, full }
+    enum Problem { case denied, missing, notSaved, full, broken }
 
     @Published var movie = false { didSet { sync() } }
     @Published var sound = UserDefaults.standard.object(forKey: "sound") as? Bool ?? true { didSet { UserDefaults.standard.set(sound, forKey: "sound"); sync() } }
@@ -44,6 +44,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
 
     override init() {
         super.init()
+        if detector == nil || renderer == nil { problem = .broken }
         layer.device = renderer?.device; layer.pixelFormat = .bgra8Unorm; layer.framebufferOnly = true; layer.isOpaque = true
         share()
     }
@@ -150,7 +151,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
             return
         }
         guard let frame = CMSampleBufferGetImageBuffer(sample) else { return }
-        autoreleasepool { show(frame, detector.people(in: frame), CMSampleBufferGetPresentationTimeStamp(sample)) }
+        autoreleasepool { show(frame, detector?.people(in: frame) ?? [], CMSampleBufferGetPresentationTimeStamp(sample)) }
     }
 
     /// Every frame is shown together with its own detection, so nobody slips out of the glitch.

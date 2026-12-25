@@ -84,6 +84,7 @@ struct CameraView: View {
         case .missing: Word.missing(language)
         case .notSaved: Word.notSaved(language)
         case .full: Word.full(language)
+        case .broken: Word.broken(language)
         case nil: ""
         }
     }

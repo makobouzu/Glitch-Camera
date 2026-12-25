@@ -7,6 +7,7 @@ final class Flicker {
         var box: CGRect
         var seen: Double
         var on: Bool = true
+        var hits: Int = 1
         var from: Double
         var to: Double
         var tick: Double = 0
@@ -52,7 +53,7 @@ final class Flicker {
             let near = left.map { ($0, gap(people[$0].box, box)) }.min { $0.1 < $1.1 }
             if let (i, d) = near, d < 0.9 {
                 left.removeAll { $0 == i }
-                people[i].box = box; people[i].seen = t
+                people[i].box = box; people[i].seen = t; people[i].hits += 1
             } else { // whoever appears is glitched at once
                 people.append(Person(box: box, seen: t, from: t, to: t + rnd(0.9, 1.8)))
             }
@@ -66,7 +67,7 @@ final class Flicker {
         for i in map.indices { map[i] = 0 }
         level = 0
         guard amount > 0.015 else { return map }
-        for i in people.indices where t - people[i].seen <= 0.35 { // one missed frame is not a disappearance
+        for i in people.indices where t - people[i].seen <= 0.35 && people[i].hits > 2 { // one missed frame is not a disappearance, one frame alone is not yet a person
             let box = people[i].box.insetBy(dx: -people[i].box.width * grow, dy: -people[i].box.height * grow * 0.6)
             if amount > 0.985 { fill(box); level = 1; continue }
             step(&people[i], t, amount, calm)
