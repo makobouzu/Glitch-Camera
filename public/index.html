@@ -49,17 +49,18 @@
 <main id="intro">
   <canvas id="cover" aria-hidden="true"></canvas>
   <h1>Glitch Camera</h1>
-  <button id="lang" type="button">日本語</button>
+  <div id="corner">
+    <button id="lang" type="button">日本語</button>
+    <button id="more" type="button" aria-expanded="false" aria-controls="about">About</button>
+  </div>
   <div id="menu">
     <button id="start" type="button" data-t="start">Open camera</button>
-    <button id="more" type="button" aria-expanded="false" aria-controls="about">About</button>
   </div>
   <section id="about" hidden>
     <p data-t="lead"></p>
-    <p data-t="how"></p>
     <p data-t="privacy"></p>
-    <p>makobouzu (Makoto Amano), 2026</p>
-    <p><a href="https://github.com/makobouzu/Glitch-Camera" target="_blank" rel="noopener">Source code (AGPL-3.0)</a></p>
+    <h2 data-t="credit">Credits</h2>
+    <p><a href="https://www.mako-bouzu.com" target="_blank" rel="noopener">makobouzu (Makoto Amano)</a><br><a href="https://github.com/makobouzu/Glitch-Camera" target="_blank" rel="noopener"><span data-t="source">Source code</span> (AGPL-3.0)</a></p>
   </section>
 </main>
 
