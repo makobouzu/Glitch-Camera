@@ -22,11 +22,12 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 @keyframes fade{from{opacity:0}}@keyframes rise{from{transform:translateY(100%)}}
 #sheet h2{font-size:22px;line-height:1.3;padding-right:50px}
 #sheet h3{font-size:13px;color:#98989f;margin-top:6px}
+#sheet ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}#sheet li{padding-left:18px;position:relative}#sheet li::before{content:"・";position:absolute;left:-2px}
 #shut{position:absolute;top:16px;right:16px;width:40px;height:40px;background:#3a3a3c}#shut svg{width:22px;height:22px}
 #lang{display:flex;background:rgba(255,255,255,.08);border-radius:22px;padding:3px}
 #lang button{flex:1;min-height:40px;border-radius:20px;font-size:15px}
 #lang button[aria-checked=true]{background:rgba(255,255,255,.17);color:var(--on)}
-#links{display:grid;justify-items:start;margin-top:-8px}#links a{color:inherit;padding:8px 0;text-underline-offset:4px}
+.links{display:grid;justify-items:start;margin-top:-8px}.links a{color:inherit;padding:8px 0;text-underline-offset:4px}
 #retry{background:#fff;color:#000;border-radius:24px;padding:0 26px;min-height:48px}
 #note:empty{display:none}
 #note{position:absolute;left:0;right:0;width:fit-content;max-width:calc(100% - 130px);margin:auto;top:calc(var(--t) + 11px);text-align:center;font-size:14px;background:rgba(0,0,0,.6);border-radius:14px;padding:4px 12px;pointer-events:none;z-index:1}
