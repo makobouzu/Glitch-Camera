@@ -5,13 +5,13 @@ import { createDial } from './dial.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 const TEXT = {
-  en: { lead: 'A camera that recognizes people and glitches them.', feature: 'Features', safe: 'Privacy', credit: 'Credits', source: 'Source code', policy: 'Privacy policy',
+  en: { lead: 'A camera that recognizes people and glitches them.', feature: 'Features', safe: 'Privacy', credit: 'Credits', source: 'Source code', enter: 'Open in a new tab', iphone: 'iPhone app (App Store)', offer: 'There is an iPhone app', offerwhy: 'It is free, and your shots go straight to Photos.', getapp: 'Open the App Store', stay: 'Continue on the web', policy: 'Privacy policy',
     f1: 'Recognizes people and applies a glitch only to them', f2: 'Takes photos and videos, and saves them to the device', f3: 'Glitch strength adjustable from 0 to 100', f4: 'In videos, the sound breaks up at the same moments as the picture (sound recording can be turned off)', f5: 'Four color looks: None, Neon, Cold and Mono',
     p1: 'All processing happens on the device', p2: 'Pictures and sound are never sent anywhere', p3: 'No ads and no account', origin: '2021.04.11 Based on “An Experiment in Erasing People” (post on X)',
     amount: 'Effect', adjust: 'Effect', info: 'About and language', shut: 'Close', language: 'Language', retry: 'Try again', color: 'Color', flip: 'Switch camera', video: 'Video', photo: 'Photo', mode: 'Mode', sound: 'Record sound', shoot: 'Take photo', rec: 'Record', stop: 'Stop recording', last: 'Your shots', camera: 'Back to camera', today: 'Today', yesterday: 'Yesterday', play: 'Play or pause', mute: 'Sound', seek: 'Position', delphoto: 'Delete Photo', delvideo: 'Delete Video', first: 'The first time takes a little longer. After that it opens quickly.', nobody: 'Point it at people', where: 'Tap the thumbnail to save your shot', nomic: 'Microphone access was refused. Recording without sound.', discard: 'Delete', save: 'Save',
     looks: ['None', 'Neon', 'Cold', 'Mono'], loading: p => `Loading detector ${p}%`, warming: 'Starting detector', failed: 'The detector could not start.',
     denied: 'Camera access was refused. Allow it in the browser settings, then try again.', nocam: 'No camera was found.', norec: 'Recording is not supported in this browser.', gl: 'This browser does not support WebGL2.' },
-  ja: { lead: '人を画像認識して、グリッチをかけるカメラ', feature: '機能', safe: 'プライバシー', credit: '制作', source: 'ソースコード', policy: 'プライバシーポリシー',
+  ja: { lead: '人を画像認識して、グリッチをかけるカメラ', feature: '機能', safe: 'プライバシー', credit: '制作', source: 'ソースコード', enter: '新しいタブで開く', iphone: 'iPhoneアプリ（App Store）', offer: 'iPhoneアプリ版があります', offerwhy: '無料で使えます。撮ったものは写真アプリに直接保存されます。', getapp: 'App Storeを開く', stay: 'Web版を使う', policy: 'プライバシーポリシー',
     f1: '人を認識し、その部分だけにグリッチをかける', f2: '写真とビデオを撮影し、端末に保存できる', f3: 'グリッチの強さを0から100で調整できる', f4: 'ビデオの音声にも、映像と同じ瞬間にノイズが入る（録音はオフにできる）', f5: '色味は、なし、ネオン、寒色、白黒の4種類から選べる',
     p1: '処理はすべて端末の中だけで行う', p2: '映像や音声を外部に送信しない', p3: '広告もアカウント登録もない', origin: '2021.04.11 人を消す実験(Xの投稿)をアプリ化したもの',
     amount: 'エフェクト', adjust: 'エフェクト', info: '概要と言語', shut: '閉じる', language: '言語', retry: 'もう一度試す', color: '色味', flip: 'カメラを切り替え', video: 'ビデオ', photo: '写真', mode: 'モード', sound: '音声を録音', shoot: '写真を撮る', rec: '録画', stop: '録画を停止', last: '撮ったもの', camera: 'カメラに戻る', today: '今日', yesterday: '昨日', play: '再生と一時停止', mute: '音', seek: '再生位置', delphoto: '写真を削除', delvideo: 'ビデオを削除', first: '初回は準備に少し時間がかかります。次からはすぐに開きます。', nobody: '人にカメラを向けてください', where: '保存はサムネイルから', nomic: 'マイクが使えないため、音声なしで録画します。', discard: '削除', save: '保存',
@@ -286,6 +286,7 @@ function setLang(l) {
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = TEXT[l][e.dataset.t];
   for (const e of document.querySelectorAll('[data-a]')) e.setAttribute('aria-label', TEXT[l][e.dataset.a]);
   [...$('looks').children].forEach((b, i) => b.lastChild.textContent = TEXT[l].looks[i]);
+  for (const e of document.querySelectorAll('.store')) e.href = `https://apps.apple.com/${l === 'ja' ? 'jp/app/glitch-camera-by-makobouzu' : 'app'}/id6852041090`; // without a country, each visitor gets their own store
   shutter();
   if (note) say(...note);
   paint();
@@ -351,6 +352,7 @@ view.onpointercancel = view.onpointerleave = e => { from = null; fingers.delete(
 view.onwheel = e => setZoom(zoom * Math.exp(-e.deltaY / 500));
 $('last').onclick = () => look(shots.length - 1); $('close').onclick = close;
 addEventListener('keydown', e => {
+  if (!$('offer').hidden) { if (e.key === 'Escape') $('stay').click(); return; }
   if (!$('about').hidden) { if (e.key === 'Escape') info(false); return; }
   if (!$('result').hidden) { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (e.key === 'Escape') close(); else if (k && shots[at + k] && e.target.id !== 'seek') look(at + k, k); return; }
   if (e.code === 'Space' && running && !stage && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); $('shutter').click(); } });
@@ -358,9 +360,15 @@ $('save').onclick = save; $('discard').onclick = discard; $('confirm').onclick =
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && (busy || (!ready && !broken))) watch(busy ? 6000 : 25000); // a sleeping phone may have lost the answer
   if (document.hidden) { watch(0); if (recorder) recorder.stop(); } else if (running && !stage) { if (stream?.getVideoTracks()[0]?.readyState === 'ended') return camera(); video.play().catch(() => {}); awake(); } });
-navigator.serviceWorker?.register('./sw.js').catch(() => {});
 
-startDetector(); lastShot(); setMode(1); setLang(store.get('glitch-lang') === 'ja' ? 'ja' : 'en'); requestAnimationFrame(loop);
+// Inside another page (a portfolio) there is only a door: the camera needs a tab of its own.
+const inside = window.top !== window;
+if (!inside) { navigator.serviceWorker?.register('./sw.js').catch(() => {}); startDetector(); }
+lastShot(); setMode(1); setLang(store.get('glitch-lang') === 'ja' ? 'ja' : 'en'); requestAnimationFrame(loop);
 
 // Development only: ?test=1 runs on a still picture that exists in preview builds.
-if (q.has('test')) { show('detector'); const i = new Image(); i.onload = () => { still = i; begin(); }; i.src = './test.jpg'; } else camera();
+if (q.has('test')) { show('detector'); const i = new Image(); i.onload = () => { still = i; begin(); }; i.src = './test.jpg'; }
+else if (inside) { document.body.classList.add('inside'); $('enter').hidden = false; $('track').hidden = $('hint').hidden = true; }
+else if (/iPhone|iPod/.test(ua) && !navigator.standalone && !(Date.now() - store.get('glitch-offer') < 30 * 864e5)) { // the app exists for iPhone only. Asked before the camera is, and again after a month at the earliest
+  $('offer').hidden = false; $('stay').onclick = () => { store.set('glitch-offer', Date.now()); $('offer').hidden = true; camera(); };
+} else camera();
