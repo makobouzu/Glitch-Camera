@@ -5,7 +5,7 @@ import UIKit
 
 /// Draws the camera picture with the glitch into a pixel buffer that can be shown, recorded and saved. Used on one queue only.
 final class Renderer {
-    static let size = CGSize(width: 1080, height: 1920)
+    private(set) var size = CGSize.zero // of the picture: upright or wide, 16:9 or 4:3
     struct Uniforms {
         var aspect: Float
         var time: Float
@@ -19,10 +19,10 @@ final class Renderer {
     let device: MTLDevice
     private let commands: MTLCommandQueue
     private var cache: CVMetalTextureCache!
-    private var pool: CVPixelBufferPool!
+    private var pool: CVPixelBufferPool?
     private let hole, glitch, comp, grade, copy: MTLRenderPipelineState
-    private let mask, holes, mixed: MTLTexture
-    private var pieces: [MTLTexture]
+    private let mask: MTLTexture
+    private var holes, mixed: MTLTexture!, pieces: [MTLTexture] = []
     private let images = CIContext()
 
     init?() {
@@ -34,19 +34,30 @@ final class Renderer {
             d.colorAttachments[0].pixelFormat = .bgra8Unorm
             return try? device.makeRenderPipelineState(descriptor: d)
         }
-        func texture(_ w: Int, _ h: Int, _ format: MTLPixelFormat = .bgra8Unorm, mips: Bool = false, _ usage: MTLTextureUsage = [.renderTarget, .shaderRead]) -> MTLTexture? {
-            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: w, height: h, mipmapped: mips); d.usage = usage
-            return device.makeTexture(descriptor: d)
-        }
-        let W = Int(Self.size.width), H = Int(Self.size.height)
         guard let a = pipe("hole"), let b = pipe("glitch"), let c = pipe("comp"), let d = pipe("grade"), let e = pipe("copy"),
-              let m = texture(Flicker.width, Flicker.height, .r8Unorm, .shaderRead), let h = texture(W / 4, H / 4, mips: true),
-              let g0 = texture(W * 2 / 3, H * 2 / 3), let g1 = texture(W * 2 / 3, H * 2 / 3), let x = texture(W, H, mips: true) else { return nil }
-        hole = a; glitch = b; comp = c; grade = d; copy = e; mask = m; holes = h; pieces = [g0, g1]; mixed = x
+              let m = Self.texture(device, Flicker.width, Flicker.height, .r8Unorm, .shaderRead) else { return nil }
+        hole = a; glitch = b; comp = c; grade = d; copy = e; mask = m
         CVMetalTextureCacheCreate(nil, nil, device, nil, &cache)
+        guard cache != nil else { return nil }
+    }
+
+    private static func texture(_ device: MTLDevice, _ w: Int, _ h: Int, _ format: MTLPixelFormat = .bgra8Unorm, mips: Bool = false, _ usage: MTLTextureUsage = [.renderTarget, .shaderRead]) -> MTLTexture? {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: w, height: h, mipmapped: mips); d.usage = usage
+        return device.makeTexture(descriptor: d)
+    }
+
+    /// The camera turned or changed its shape.
+    func resize(_ W: Int, _ H: Int) -> Bool {
+        if size.width == CGFloat(W), size.height == CGFloat(H) { return true }
+        guard let h = Self.texture(device, W / 4, H / 4, mips: true), let g0 = Self.texture(device, W * 2 / 3, H * 2 / 3),
+              let g1 = Self.texture(device, W * 2 / 3, H * 2 / 3), let x = Self.texture(device, W, H, mips: true) else { return false }
+        var made: CVPixelBufferPool?
         CVPixelBufferPoolCreate(nil, nil, [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey: W, kCVPixelBufferHeightKey: H,
-                                           kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &pool)
-        guard cache != nil, pool != nil else { return nil }
+                                           kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &made)
+        guard let made else { return false }
+        holes = h; pieces = [g0, g1]; mixed = x; pool = made; size = CGSize(width: W, height: H)
+        CVMetalTextureCacheFlush(cache, 0)
+        return true
     }
 
     private func wrap(_ buffer: CVPixelBuffer) -> (CVMetalTexture, MTLTexture)? {
@@ -72,10 +83,11 @@ final class Renderer {
     }
 
     private func uniforms(_ time: Double, _ target: MTLTexture, _ look: Int, noise: Double = 0.85) -> Uniforms {
-        Uniforms(aspect: Float(Self.size.width / Self.size.height), time: Float(time), noise: Float(noise), size: 0.45, res: [Float(target.width), Float(target.height)], look: Int32(look))
+        Uniforms(aspect: Float(size.width / size.height), time: Float(time), noise: Float(noise), size: 0.45, res: [Float(target.width), Float(target.height)], look: Int32(look))
     }
 
     func render(_ frame: CVPixelBuffer, map: [UInt8], time: Double, look: Int, noise: Double, to layer: CAMetalLayer?) -> CVPixelBuffer? {
+        guard resize(CVPixelBufferGetWidth(frame), CVPixelBufferGetHeight(frame)), let pool else { return nil }
         var made: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
         guard let made, let (keepIn, source) = wrap(frame), let (keepOut, out) = wrap(made), let b = commands.makeCommandBuffer() else { return nil }
@@ -93,7 +105,8 @@ final class Renderer {
 
     /// The last picture in every colour, for the colour tray.
     func swatches(time: Double, count: Int) -> [UIImage] {
-        (0..<count).compactMap { look in
+        guard let pool else { return [] }
+        return (0..<count).compactMap { look in
             var made: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
             guard let made, let (keep, out) = wrap(made), let b = commands.makeCommandBuffer() else { return nil }
@@ -103,9 +116,9 @@ final class Renderer {
     }
 
     func thumbnail(_ buffer: CVPixelBuffer) -> UIImage? { // a square from the middle
-        let i = CIImage(cvPixelBuffer: buffer), k = 240 / Self.size.width
+        let i = CIImage(cvPixelBuffer: buffer), k = 240 / min(i.extent.width, i.extent.height)
         let small = i.transformed(by: CGAffineTransform(scaleX: k, y: k))
-        return images.createCGImage(small, from: CGRect(x: 0, y: (small.extent.height - 240) / 2, width: 240, height: 240)).map { UIImage(cgImage: $0) }
+        return images.createCGImage(small, from: CGRect(x: (small.extent.width - 240) / 2, y: (small.extent.height - 240) / 2, width: 240, height: 240)).map { UIImage(cgImage: $0) }
     }
 
     func jpeg(_ buffer: CVPixelBuffer) -> Data? {

@@ -1,42 +1,44 @@
 name: iOS
 on:
   push:
+    branches: [ios]
     paths: ['ios/**', '.github/workflows/ios.yml']
 permissions:
-  contents: read
+  contents: write # only for the branch ios-screens
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 25
+    runs-on: xcode-27
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - name: Build
         working-directory: ios
         run: |
           set -o pipefail
-          ls -d /Applications/Xcode*.app
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|candidate' | sort -V | tail -1)"
           echo "::notice::$(xcodebuild -version | tr '\n' ' ') $(xcrun swift --version 2>/dev/null | head -1)"
           for sdk in iphonesimulator iphoneos; do
             xcodebuild -project GlitchCamera.xcodeproj -target GlitchCamera -configuration Release -sdk $sdk SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee log.txt | grep -E "error:|warning:|BUILD" | sort -u \
               | sed -E 's#^.*/ios/(GlitchCamera/[^:]+):([0-9]+):([0-9]+): (error|warning): (.*)#::\4 file=ios/\1,line=\2::\5#' || { tail -40 log.txt; exit 1; }
             grep -q "BUILD SUCCEEDED" log.txt
           done
-      - name: Try the detector on a photo
+          plutil -p build/Release-iphoneos/GlitchCamera.app/Info.plist | grep -A6 -E "Orientation|MultipleScenes|DeviceFamily|FullScreen" | tr '\n' ' ' | sed 's/^/::notice::/'
+      - name: Try the detector on photos
         working-directory: ios/tools
         run: |
           curl -sSLf -o bus.jpg https://github.com/ultralytics/assets/releases/download/v0.0.0/bus.jpg
-          xcrun coremlcompiler compile ../GlitchCamera/People.mlpackage . && swiftc -O -parse-as-library ../GlitchCamera/Detector.swift check.swift -o check
-          ./check People.mlmodelc bus.jpg
-      - name: Run in the simulator
+          curl -sSLf -o zidane.jpg https://github.com/ultralytics/assets/releases/download/v0.0.0/zidane.jpg
+          for m in People PeopleWide; do xcrun coremlcompiler compile ../GlitchCamera/$m.mlpackage .; done
+          swiftc -O -parse-as-library ../GlitchCamera/Detector.swift check.swift -o check
+          ./check People.mlmodelc PeopleWide.mlmodelc bus.jpg zidane.jpg
+      - name: Run in the simulators
+        if: always()
+        working-directory: ios
+        run: bash tools/screens.sh
+      - name: Keep the pictures
+        if: always()
         working-directory: ios
         run: |
-          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPhone' in d['name'] and 'Pro' in d['name']][-1])")
-          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id"
-          xcrun simctl install "$id" build/Release-iphonesimulator/GlitchCamera.app
-          xcrun simctl launch "$id" com.makobouzu.glitchcamera; mkdir shots
-          for i in 1 2 3; do sleep 8; xcrun simctl io "$id" screenshot shots/$i.png; done
-          xcrun simctl spawn "$id" launchctl list | grep -q com.makobouzu.glitchcamera && echo "::notice::the app is still running"
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with: { name: screens, path: ios/shots }
+          mkdir -p /tmp/s && cp -r shots/. /tmp/s/ && cd /tmp/s && git init -q -b ios-screens && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Screens of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ios-screens

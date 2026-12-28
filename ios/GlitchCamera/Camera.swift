@@ -27,6 +27,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
     @Published private(set) var shots: [Shot] = []
     @Published private(set) var swatches: [UIImage] = []
     @Published private(set) var alone = false // nobody in the picture for a while
+    @Published private(set) var shape = CGSize(width: 1080, height: 1920) // of the picture
     @Published var problem: Problem?
 
     let layer = CAMetalLayer()
@@ -34,12 +35,16 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
     private let renderer = Renderer(), detector = Detector(), flicker = Flicker(), noise = SoundGlitch()
     private var input, microphone: AVCaptureDeviceInput?
     private let pictures = AVCaptureVideoDataOutput(), voice = AVCaptureAudioDataOutput()
-    private var front = false, base: CGFloat = 1, ready = false
+    private var front = false, base: CGFloat = 1, near: CGFloat = 1, ready = false
+    // used on `setup`: a square-ish screen (iPad, an unfolded iPhone) gets the 4:3 picture; while a video is recorded nothing turns or changes shape
+    private var broad = false, held = false, angle: CGFloat = 90
+    // used on the main thread
+    private var lensNow: AVCaptureDevice?, level: AVCaptureDevice.RotationCoordinator?, watch: NSKeyValueObservation?
     // used on `queue`
-    private var settings = (amount: 0.5, look: 1), recorder: Recorder?, last: CVPixelBuffer?, first = true, lonely = 0.0, clock = 0.0, before = 0.0, said = false
+    private var settings = (amount: 0.5, look: 1), recorder: Recorder?, last: CVPixelBuffer?, first = true, lonely = 0.0, clock = 0.0, before = 0.0, said = false, seen = CGSize.zero
     private let calm = UIAccessibility.isReduceMotionEnabled
     #if targetEnvironment(simulator)
-    private var demo: DispatchSourceTimer?
+    private var demo: DispatchSourceTimer?, scene: CVPixelBuffer?
     #endif
 
     override init() {
@@ -80,31 +85,85 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
         pictures.setSampleBufferDelegate(self, queue: queue); voice.setSampleBufferDelegate(self, queue: queue)
         guard session.canAddOutput(pictures) else { return DispatchQueue.main.async { self.problem = .missing } }
         session.addOutput(pictures)
+        if session.isMultitaskingCameraAccessSupported { session.isMultitaskingCameraAccessEnabled = true } // beside another app on the iPad
         ready = lens()
         if !ready { DispatchQueue.main.async { self.problem = .missing } }
     }
 
     /// Chooses the back or front camera. At the back this is all lenses as one, so a pinch goes from 0.5x upwards.
     private func lens() -> Bool {
-        let kinds: [AVCaptureDevice.DeviceType] = front ? [.builtInTrueDepthCamera, .builtInWideAngleCamera] : [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
-        guard let device = kinds.lazy.compactMap({ AVCaptureDevice.default($0, for: .video, position: self.front ? .front : .back) }).first,
+        // On an iPhone that folds, this search is what finds the front camera that follows the screen in use.
+        let kinds: [AVCaptureDevice.DeviceType] = front ? [.builtInTrueDepthCamera, .builtInWideAngleCamera, .builtInUltraWideCamera] : [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
+        let found = AVCaptureDevice.DiscoverySession(deviceTypes: kinds, mediaType: .video, position: front ? .front : .back).devices
+        guard let device = kinds.lazy.compactMap({ k in found.first { $0.deviceType == k } }).first ?? found.first,
               let next = try? AVCaptureDeviceInput(device: device) else { return false }
         let old = input
         if let old { session.removeInput(old) }
+        session.sessionPreset = .hd1920x1080
         guard session.canAddInput(next) else { if let old { session.addInput(old) }; return false }
         session.addInput(next); input = next
         let wide = [.builtInTripleCamera, .builtInDualWideCamera].contains(device.deviceType)
         base = wide ? CGFloat(truncating: device.virtualDeviceSwitchOverVideoZoomFactors.first ?? 1) : 1
-        if (try? device.lockForConfiguration()) != nil {
-            device.videoZoomFactor = base
-            device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30); device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
-            device.unlockForConfiguration()
-        }
-        if let c = pictures.connection(with: .video) {
-            if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
-            if c.isVideoMirroringSupported { c.automaticallyAdjustsVideoMirroring = false; c.isVideoMirrored = front }
-        }
+        near = base; reshape()
+        if let c = pictures.connection(with: .video), c.isVideoMirroringSupported { c.automaticallyAdjustsVideoMirroring = false; c.isVideoMirrored = front }
+        turn()
+        DispatchQueue.main.async { self.lensNow = device; self.follow() }
         return true
+    }
+
+    /// 16:9 or 4:3, whichever leaves less of the screen black. Within beginConfiguration.
+    private func reshape() {
+        guard let d = input?.device else { return }
+        let square = broad ? d.formats.filter { f in
+            let s = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+            return s.width == 1920 && s.height == 1440 && CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+                && f.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }
+        }.max { $0.videoFieldOfView < $1.videoFieldOfView } : nil
+        if square == nil, session.sessionPreset != .hd1920x1080, session.canSetSessionPreset(.hd1920x1080) { session.sessionPreset = .hd1920x1080 }
+        guard (try? d.lockForConfiguration()) != nil else { return }
+        if let square { session.sessionPreset = .inputPriority; d.activeFormat = square }
+        d.videoZoomFactor = min(max(near, d.minAvailableVideoZoomFactor), d.maxAvailableVideoZoomFactor)
+        d.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30); d.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
+        d.unlockForConfiguration()
+    }
+
+    /// Keeps the picture upright however the screen is turned.
+    private func turn() {
+        guard !held, let c = pictures.connection(with: .video), c.isVideoRotationAngleSupported(angle), c.videoRotationAngle != angle else { return }
+        c.videoRotationAngle = angle
+    }
+
+    /// Main thread. Called when the lens changes and when the picture gets its place in a window: before that nobody knows which way is up.
+    func follow() {
+        guard let lensNow, layer.superlayer != nil else { return }
+        let c = AVCaptureDevice.RotationCoordinator(device: lensNow, previewLayer: layer); level = c
+        watch = c.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]) { [weak self] c, _ in
+            let a = c.videoRotationAngleForHorizonLevelPreview
+            self?.setup.async { self?.angle = a; self?.turn() }
+        }
+    }
+
+    /// The size of the window, now and whenever it is resized, turned or unfolded.
+    func fit(_ size: CGSize) {
+        guard size.width > 1, size.height > 1 else { return }
+        #if targetEnvironment(simulator)
+        paint(size)
+        #else
+        let square = min(size.width, size.height) / max(size.width, size.height) > 0.62
+        setup.async {
+            guard square != self.broad else { return }
+            self.broad = square
+            if self.ready, !self.held { self.session.beginConfiguration(); self.reshape(); self.session.commitConfiguration(); self.turn() }
+        }
+        #endif
+    }
+
+    private func hold(_ on: Bool) {
+        setup.async {
+            self.held = on
+            guard !on, self.ready else { return }
+            self.session.beginConfiguration(); self.reshape(); self.session.commitConfiguration(); self.turn()
+        }
     }
 
     func flip() {
@@ -121,7 +180,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
         setup.async {
             guard let d = self.input?.device, (try? d.lockForConfiguration()) != nil else { return }
             d.videoZoomFactor = min(max(x * self.base, d.minAvailableVideoZoomFactor), min(d.maxAvailableVideoZoomFactor, 8 * self.base))
-            let now = d.videoZoomFactor / self.base; d.unlockForConfiguration()
+            self.near = d.videoZoomFactor; let now = self.near / self.base; d.unlockForConfiguration()
             DispatchQueue.main.async { done(now) }
         }
     }
@@ -152,11 +211,13 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
         }
         guard let frame = CMSampleBufferGetImageBuffer(sample) else { return }
         autoreleasepool { show(frame, detector?.people(in: frame) ?? [], CMSampleBufferGetPresentationTimeStamp(sample)) }
+        if first, detector?.failed == true { DispatchQueue.main.async { if self.problem == nil { self.problem = .broken } } }
     }
 
     /// Every frame is shown together with its own detection, so nobody slips out of the glitch.
     private func show(_ frame: CVPixelBuffer, _ boxes: [CGRect], _ time: CMTime) {
-        let t = time.seconds
+        let t = time.seconds, size = CGSize(width: CVPixelBufferGetWidth(frame), height: CVPixelBufferGetHeight(frame))
+        if size != seen { seen = size; flicker.reset(); DispatchQueue.main.async { self.shape = size } }
         if before == 0 { lonely = t }
         // Up to the middle of the dial the glitch comes more and more often (95% of the time at 50). From there on it also gets wilder.
         let v = settings.amount, wild = max(0, v * 2 - 1), share = v <= 0.5 ? v * 1.9 : min(1, 0.95 + wild * 0.1)
@@ -166,7 +227,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
         let map = flicker.draw(at: t, amount: share, grow: wild * 0.16, calm: calm)
         noise.level = flicker.level * (0.35 + 0.65 * v)
         guard let picture = renderer?.render(frame, map: map, time: clock, look: settings.look, noise: 0.85 + 0.75 * wild, to: layer) else { return }
-        last = picture; recorder?.add(picture, at: time)
+        last = picture; if recorder?.size == size { recorder?.add(picture, at: time) }
         if !boxes.isEmpty { lonely = t }
         let none = t - lonely > 3
         if first || none != said { first = false; said = none; DispatchQueue.main.async { self.live = true; self.alone = none } }
@@ -192,16 +253,16 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
 
     func startRecording() {
         guard recording == nil, live else { return }
-        let sound = movie && self.sound; recording = Date()
+        let sound = movie && self.sound; recording = Date(); hold(true)
         queue.async {
-            do { self.recorder = try Recorder(sound: sound && self.voice.connection(with: .audio) != nil) }
-            catch { DispatchQueue.main.async { self.recording = nil; self.problem = .full } }
+            do { self.recorder = try Recorder(size: self.renderer?.size ?? self.seen, sound: sound && self.voice.connection(with: .audio) != nil) }
+            catch { self.hold(false); DispatchQueue.main.async { self.recording = nil; self.problem = .full } }
         }
     }
 
     func stopRecording() {
         guard recording != nil else { return }
-        recording = nil
+        recording = nil; hold(false)
         let task = UIApplication.shared.beginBackgroundTask()
         queue.async {
             let end = { DispatchQueue.main.async { UIApplication.shared.endBackgroundTask(task) } }
@@ -232,16 +293,23 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
 
     #if targetEnvironment(simulator)
     /// The simulator has no camera: the loading picture stands in, with two people at fixed places.
-    private func runDemo() {
-        guard demo == nil, let image = UIImage(named: "Poster")?.cgImage else { return }
+    private func paint(_ window: CGSize) {
+        guard let image = UIImage(named: "Poster")?.cgImage else { return }
+        let square = min(window.width, window.height) / max(window.width, window.height) > 0.62
+        let long = 1920, short = square ? 1440 : 1080, w = window.width > window.height ? long : short, h = window.width > window.height ? short : long
         var made: CVPixelBuffer?
-        CVPixelBufferCreate(nil, 1080, 1920, kCVPixelFormatType_32BGRA, [kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &made)
+        CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_32BGRA, [kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &made)
         guard let made else { return }
-        let source = CIImage(cgImage: image), k = max(1080 / source.extent.width, 1920 / source.extent.height)
+        let source = CIImage(cgImage: image), k = max(CGFloat(w) / source.extent.width, CGFloat(h) / source.extent.height)
         CIContext().render(source.transformed(by: .init(scaleX: k, y: k)), to: made)
+        queue.async { self.scene = made }
+    }
+    private func runDemo() {
+        guard demo == nil else { return }
         let t = DispatchSource.makeTimerSource(queue: queue); t.schedule(deadline: .now(), repeating: 1.0 / 15)
         t.setEventHandler { [weak self] in
-            self?.show(made, [CGRect(x: 0.08, y: 0.42, width: 0.34, height: 0.5), CGRect(x: 0.58, y: 0.5, width: 0.3, height: 0.42)], CMClockGetTime(CMClockGetHostTimeClock()))
+            guard let self, let scene = self.scene else { return }
+            self.show(scene, [CGRect(x: 0.08, y: 0.42, width: 0.34, height: 0.5), CGRect(x: 0.58, y: 0.5, width: 0.3, height: 0.42)], CMClockGetTime(CMClockGetHostTimeClock()))
         }
         t.resume(); demo = t
     }

@@ -1,21 +1,22 @@
 import SwiftUI
 
 struct Finder: UIViewRepresentable { // the picture itself
-    let layer: CAMetalLayer
+    let layer: CAMetalLayer, picture: CGSize, placed: () -> Void
     final class Plate: UIView {
-        var metal: CAMetalLayer?
+        var metal: CAMetalLayer?, picture = CGSize(width: 1080, height: 1920), placed: () -> Void = {}
         override func layoutSubviews() {
             super.layoutSubviews()
             guard let metal, bounds.width > 1 else { return }
-            let k = min(window?.screen.scale ?? 3, Renderer.size.width / bounds.width)
+            let k = min(window?.screen.scale ?? 3, picture.width / bounds.width)
             CATransaction.begin(); CATransaction.setDisableActions(true)
             metal.frame = bounds; metal.contentsScale = k
             metal.drawableSize = CGSize(width: (bounds.width * k).rounded(), height: (bounds.height * k).rounded())
             CATransaction.commit()
         }
+        override func didMoveToWindow() { super.didMoveToWindow(); if window != nil { placed() } }
     }
-    func makeUIView(context: Context) -> Plate { let v = Plate(); v.backgroundColor = .black; v.metal = layer; v.layer.addSublayer(layer); return v }
-    func updateUIView(_ v: Plate, context: Context) {}
+    func makeUIView(context: Context) -> Plate { let v = Plate(); v.backgroundColor = .black; v.metal = layer; v.placed = placed; v.layer.addSublayer(layer); return v }
+    func updateUIView(_ v: Plate, context: Context) { if v.picture != picture { v.picture = picture; v.setNeedsLayout() } }
 }
 
 struct Round: ButtonStyle {
@@ -44,22 +45,30 @@ struct CameraView: View {
 
     var body: some View {
         GeometryReader { g in
-            let h = min(g.size.height, g.size.width * 16 / 9)
-            ZStack(alignment: .top) {
+            let i = g.safeAreaInsets, W = g.size.width + i.leading + i.trailing, H = g.size.height + i.top + i.bottom
+            let shape = camera.shape.width / camera.shape.height, w = min(W, H * shape), h = w / shape
+            let side = W > H && g.size.height >= 590 // a wide screen, as on the iPad or an unfolded iPhone: the controls stand at the right, under the thumb
+            ZStack(alignment: .topLeading) {
                 Color.black
-                Finder(layer: camera.layer).frame(width: h * 9 / 16, height: h)
+                Finder(layer: camera.layer, picture: camera.shape, placed: camera.follow).frame(width: w, height: h)
                     .overlay { Color.black.opacity(blink ? 1 : 0).allowsHitTesting(false) }
                     .contentShape(Rectangle()).gesture(swipe).simultaneousGesture(pinch).onTapGesture { withAnimation(.snappy) { tray = nil } }
-                    .padding(.top, min(g.safeAreaInsets.top, g.size.height - h)).accessibilityHidden(true)
-                VStack(spacing: 0) {
-                    top
-                    Spacer()
-                    controls
+                    .offset(x: side ? min(i.leading, W - w) : (W - w) / 2, y: W > H ? (H - h) / 2 : min(i.top, H - h)).accessibilityHidden(true)
+                Group {
+                    if side { wide } else {
+                        VStack(spacing: 0) {
+                            top
+                            Spacer()
+                            controls.frame(maxWidth: .infinity)
+                        }
+                    }
                 }
-                .padding(.top, g.safeAreaInsets.top).padding(.bottom, max(14, g.safeAreaInsets.bottom)).padding(.horizontal, 20)
+                .padding(.top, side ? max(16, i.top) : i.top).padding(.bottom, max(side ? 16 : 14, i.bottom)).padding(.leading, 20 + i.leading).padding(.trailing, 20 + i.trailing)
                 if !ready { loading }
             }
+            .frame(width: W, height: H)
             .ignoresSafeArea()
+            .onChange(of: CGSize(width: W, height: H), initial: true) { _, size in camera.fit(size) }
         }
         .background(Color.black)
         .environment(\.language, language)
@@ -67,6 +76,9 @@ struct CameraView: View {
             if phase == .active { camera.run() } else if phase == .background { camera.pause() }
             UIApplication.shared.isIdleTimerDisabled = phase == .active
         }
+        #if targetEnvironment(simulator)
+        .task { await stage() }
+        #endif
         .onChange(of: camera.live) { withAnimation(.easeOut(duration: 0.5).delay(0.5)) { ready = true } }
         .sheet(isPresented: $about) { AboutView(language: $language).environment(\.language, language) }
         .fullScreenCover(isPresented: $viewer) { ShotsView(shots: camera.shots).environment(\.language, language) }
@@ -93,8 +105,18 @@ struct CameraView: View {
         Color.black.overlay { Image("Poster").resizable().scaledToFill() }.clipped().ignoresSafeArea().transition(.opacity).accessibilityLabel("Glitch Camera")
     }
 
+    private var busy: Bool { camera.recording != nil }
+
     private var top: some View {
         ZStack {
+            status
+            HStack { Spacer(); info }
+        }
+        .frame(height: 48).padding(.trailing, -12)
+    }
+
+    private var status: some View {
+        Group {
             if let start = camera.recording {
                 Text(start, style: .timer).monospacedDigit().padding(.horizontal, 8).padding(.vertical, 2).background(Color(red: 0.9, green: 0.16, blue: 0.1), in: RoundedRectangle(cornerRadius: 5))
             } else if showZoom {
@@ -102,49 +124,72 @@ struct CameraView: View {
             } else if camera.alone {
                 Text(Word.nobody(language)).padding(.horizontal, 12).padding(.vertical, 4).background(.black.opacity(0.6), in: Capsule())
             }
-            HStack {
-                Spacer()
-                Button { about = true } label: { Image(systemName: "info.circle").font(.system(size: 22)).frame(width: 48, height: 48).shadow(radius: 3) }
-                    .accessibilityLabel(Word.about(language)).opacity(camera.recording == nil ? 1 : 0).disabled(camera.recording != nil)
-            }
         }
-        .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).frame(height: 48).padding(.trailing, -12)
+        .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+    }
+
+    private var info: some View {
+        Button { about = true } label: { Image(systemName: "info.circle").font(.system(size: 22, weight: .semibold)).foregroundStyle(.white).frame(width: 48, height: 48).shadow(radius: 3) }
+            .accessibilityLabel(Word.about(language)).opacity(busy ? 0 : 1).disabled(busy)
     }
 
     private var controls: some View {
-        let busy = camera.recording != nil
-        return VStack(spacing: 14) {
-            if tray == .color, !busy { colors.transition(.opacity.combined(with: .move(edge: .bottom))) }
-            if tray == .effect, !busy { effect.transition(.opacity.combined(with: .move(edge: .bottom))) }
+        VStack(spacing: 14) {
+            trays(from: .bottom)
             ZStack {
-                HStack {
-                    Button { open(.color) } label: { Image(systemName: "camera.filters") }.buttonStyle(Round(active: tray == .color)).accessibilityLabel(Word.color(language))
-                    Spacer()
-                    Button { open(.effect) } label: { Image(systemName: "slider.horizontal.3") }.buttonStyle(Round(active: tray == .effect)).accessibilityLabel(Word.effect(language))
-                }
-                .opacity(busy ? 0 : 1).disabled(busy)
+                HStack { colorButton; Spacer(); effectButton }
                 shutter
-                if camera.movie, !busy {
-                    HStack(spacing: 0) {
-                        Color.clear.frame(width: 76 + 40 + 24, height: 1)
-                        Button { camera.sound.toggle() } label: { Image(systemName: camera.sound ? "mic" : "mic.slash") }.buttonStyle(Round(size: 40))
-                            .accessibilityLabel(Word.sound(language)).accessibilityAddTraits(camera.sound ? .isSelected : [])
-                    }
+                HStack(spacing: 0) {
+                    Color.clear.frame(width: 76 + 40 + 24, height: 1)
+                    soundButton
                 }
             }
-            HStack {
-                Button { viewer = true } label: {
-                    if let s = camera.shots.last { Image(uiImage: s.thumbnail).resizable().scaledToFill().frame(width: 50, height: 50).clipShape(Circle()).id(s.id).transition(.scale(scale: 0.7)) } else { Color.clear }
-                }
-                .buttonStyle(Round()).disabled(camera.shots.isEmpty).accessibilityLabel(Word.last(language))
-                Spacer()
-                modes
-                Spacer()
-                Button { camera.flip(); zoom = 1 } label: { Image(systemName: "arrow.triangle.2.circlepath") }.buttonStyle(Round()).accessibilityLabel(Word.flip(language))
-            }
-            .opacity(busy ? 0 : 1).disabled(busy).animation(.snappy, value: camera.shots)
+            HStack { lastButton; Spacer(); modes(.horizontal); Spacer(); flipButton }
         }
         .frame(maxWidth: 400)
+    }
+
+    private var wide: some View {
+        ZStack(alignment: .top) {
+            status.frame(height: 48).frame(maxWidth: .infinity)
+            HStack(spacing: 16) {
+                Spacer(minLength: 0)
+                trays(from: .trailing).frame(maxWidth: 400)
+                VStack(spacing: 12) {
+                    info
+                    Spacer(minLength: 0)
+                    flipButton; colorButton; soundButton; shutter; effectButton; lastButton
+                    Spacer(minLength: 0)
+                    modes(.vertical)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func trays(from edge: Edge) -> some View {
+        if tray == .color, !busy { colors.transition(.opacity.combined(with: .move(edge: edge))) }
+        if tray == .effect, !busy { effect.transition(.opacity.combined(with: .move(edge: edge))) }
+    }
+
+    private var colorButton: some View {
+        Button { open(.color) } label: { Image(systemName: "camera.filters") }.buttonStyle(Round(active: tray == .color)).accessibilityLabel(Word.color(language)).opacity(busy ? 0 : 1).disabled(busy)
+    }
+    private var effectButton: some View {
+        Button { open(.effect) } label: { Image(systemName: "slider.horizontal.3") }.buttonStyle(Round(active: tray == .effect)).accessibilityLabel(Word.effect(language)).opacity(busy ? 0 : 1).disabled(busy)
+    }
+    private var soundButton: some View { // only for video, but its place stays
+        let on = camera.movie && !busy
+        return Button { camera.sound.toggle() } label: { Image(systemName: camera.sound ? "mic" : "mic.slash") }.buttonStyle(Round(size: 40))
+            .accessibilityLabel(Word.sound(language)).accessibilityAddTraits(camera.sound ? .isSelected : []).opacity(on ? 1 : 0).disabled(!on).accessibilityHidden(!on)
+    }
+    private var lastButton: some View {
+        Button { viewer = true } label: {
+            if let s = camera.shots.last { Image(uiImage: s.thumbnail).resizable().scaledToFill().frame(width: 50, height: 50).clipShape(Circle()).id(s.id).transition(.scale(scale: 0.7)) } else { Color.clear }
+        }
+        .buttonStyle(Round()).accessibilityLabel(Word.last(language)).opacity(busy ? 0 : 1).disabled(busy || camera.shots.isEmpty).animation(.snappy, value: camera.shots)
+    }
+    private var flipButton: some View {
+        Button { camera.flip(); zoom = 1 } label: { Image(systemName: "arrow.triangle.2.circlepath") }.buttonStyle(Round()).accessibilityLabel(Word.flip(language)).opacity(busy ? 0 : 1).disabled(busy)
     }
 
     private var shutter: some View {
@@ -166,8 +211,9 @@ struct CameraView: View {
         .accessibilityLabel((camera.recording != nil ? Word.stop : camera.movie ? .record : .shutter)(language))
     }
 
-    private var modes: some View {
-        HStack(spacing: 0) {
+    private func modes(_ way: Axis) -> some View {
+        let row = way == .horizontal ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        return row {
             ForEach([true, false], id: \.self) { movie in
                 Button { set(movie: movie) } label: {
                     Text((movie ? Word.video : .photo)(language)).font(.system(size: 15, weight: .semibold)).foregroundStyle(camera.movie == movie ? Color.on : .white)
@@ -176,7 +222,7 @@ struct CameraView: View {
                 .buttonStyle(.plain).accessibilityAddTraits(camera.movie == movie ? .isSelected : [])
             }
         }
-        .padding(4).background(Color.plate, in: Capsule())
+        .padding(4).background(Color.plate, in: RoundedRectangle(cornerRadius: 25)).opacity(busy ? 0 : 1).disabled(busy)
     }
 
     private var colors: some View {
@@ -235,4 +281,18 @@ struct CameraView: View {
             Task { try? await Task.sleep(for: .seconds(0.9)); if grip == nil { showZoom = false } }
         }
     }
+
+    #if targetEnvironment(simulator)
+    /// For pictures of the screen: launch arguments -landscape, -color, -effect, -video.
+    private func stage() async {
+        let a = ProcessInfo.processInfo.arguments
+        if a.contains("-landscape") {
+            (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+        }
+        if a.contains("-video") { camera.movie = true }
+        try? await Task.sleep(for: .seconds(3))
+        if a.contains("-color") { open(.color) }
+        if a.contains("-effect") { open(.effect) }
+    }
+    #endif
 }

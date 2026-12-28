@@ -4,20 +4,31 @@ import Vision
 /// Finds people with YOLOX-S (Megvii, Apache License 2.0), converted by ios/tools/convert.py.
 /// It knows 80 kinds of things, so a laptop is a laptop and not "perhaps a person".
 final class Detector {
-    private let request: VNCoreMLRequest
+    private let models: [URL] // for upright and for wide pictures
+    private var requests: [Bool: VNCoreMLRequest] = [:]
+    private(set) var failed = false
 
-    init?(model url: URL? = Bundle.main.url(forResource: "People", withExtension: "mlmodelc")) {
+    init?(tall: URL? = Bundle.main.url(forResource: "People", withExtension: "mlmodelc"), wide: URL? = Bundle.main.url(forResource: "PeopleWide", withExtension: "mlmodelc")) {
+        guard let tall, let wide else { return nil }
+        models = [tall, wide]
+    }
+
+    /// Loaded when it is first needed: most phones only ever need the upright one.
+    private func request(_ wide: Bool) -> VNCoreMLRequest? {
+        if let r = requests[wide] { return r }
         let c = MLModelConfiguration(); c.computeUnits = .all
-        guard let url, let model = try? MLModel(contentsOf: url, configuration: c), let vision = try? VNCoreMLModel(for: model) else { return nil }
-        request = VNCoreMLRequest(model: vision); request.imageCropAndScaleOption = .scaleFill
+        guard !failed, let model = try? MLModel(contentsOf: models[wide ? 1 : 0], configuration: c), let vision = try? VNCoreMLModel(for: model) else { failed = true; return nil }
+        let r = VNCoreMLRequest(model: vision); r.imageCropAndScaleOption = .scaleFill; requests[wide] = r
+        return r
     }
 
     /// Rectangles 0...1, y downwards.
     func people(in frame: CVPixelBuffer) -> [CGRect] {
-        find(VNImageRequestHandler(cvPixelBuffer: frame, orientation: .up)).map { $0.box }
+        find(VNImageRequestHandler(cvPixelBuffer: frame, orientation: .up), wide: CVPixelBufferGetWidth(frame) > CVPixelBufferGetHeight(frame)).map { $0.box }
     }
 
-    func find(_ picture: VNImageRequestHandler) -> [(box: CGRect, score: Float)] {
+    func find(_ picture: VNImageRequestHandler, wide: Bool) -> [(box: CGRect, score: Float)] {
+        guard let request = request(wide) else { return [] }
         try? picture.perform([request])
         guard let out = (request.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, out.dataType == .float32, out.shape.count == 2 else { return [] }
         var found: [(box: CGRect, score: Float)] = []

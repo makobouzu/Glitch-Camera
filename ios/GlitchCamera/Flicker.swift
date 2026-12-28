@@ -19,7 +19,7 @@ final class Flicker {
         }
     }
     private var people: [Person] = []
-    static let width = 135, height = 240
+    static let width = 240, height = 240
     private var map = [UInt8](repeating: 0, count: width * height)
 
     private func rnd(_ a: Double, _ b: Double) -> Double { .random(in: a...b) }

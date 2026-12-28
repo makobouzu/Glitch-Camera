@@ -2,16 +2,17 @@ import AVFoundation
 
 /// Writes the finished pictures and the microphone into a movie. Used on the camera queue only.
 final class Recorder {
-    let url: URL
+    let url: URL, size: CGSize
     private let writer: AVAssetWriter, video: AVAssetWriterInput, pixels: AVAssetWriterInputPixelBufferAdaptor
     private var audio: AVAssetWriterInput?
     private var started = false
 
-    init(sound: Bool) throws {
+    init(size: CGSize, sound: Bool) throws {
+        self.size = size
         url = FileManager.default.temporaryDirectory.appendingPathComponent("glitch_\(UUID().uuidString).mov")
         writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         video = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: Renderer.size.width, AVVideoHeightKey: Renderer.size.height,
+            AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: size.width, AVVideoHeightKey: size.height,
             AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 24_000_000], // noise needs bits
         ])
         video.expectsMediaDataInRealTime = true
