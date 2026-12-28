@@ -14,7 +14,7 @@ final class Detector {
     }
 
     /// Loaded when it is first needed: most phones only ever need the upright one.
-    private func request(_ wide: Bool) -> VNCoreMLRequest? {
+    private func loaded(_ wide: Bool) -> VNCoreMLRequest? {
         if let r = requests[wide] { return r }
         let c = MLModelConfiguration(); c.computeUnits = .all
         guard !failed, let model = try? MLModel(contentsOf: models[wide ? 1 : 0], configuration: c), let vision = try? VNCoreMLModel(for: model) else { failed = true; return nil }
@@ -28,7 +28,7 @@ final class Detector {
     }
 
     func find(_ picture: VNImageRequestHandler, wide: Bool) -> [(box: CGRect, score: Float)] {
-        guard let request = request(wide) else { return [] }
+        guard let request = loaded(wide) else { return [] }
         try? picture.perform([request])
         guard let out = (request.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, out.dataType == .float32, out.shape.count == 2 else { return [] }
         var found: [(box: CGRect, score: Float)] = []

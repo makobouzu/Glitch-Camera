@@ -1,6 +1,6 @@
 # Runs the app in the simulators and keeps pictures of it. Called by .github/workflows/ios.yml from ios/
 mkdir -p shots; app=com.makobouzu.glitchcamera; sim=com.apple.CoreSimulator.SimRuntime
-[ -d build/Release-iphonesimulator/GlitchCamera.app ] || exit 0
+[ -f build/Release-iphonesimulator/GlitchCamera.app/default.metallib ] || exit 0
 one() { # name, device, runtime, display, screens...
   name=$1; id=$(xcrun simctl create "$1" "$2" "$sim.$3") || { echo "::warning::no simulator for $2"; return; }; display=$4; shift 4
   xcrun simctl bootstatus "$id" -b >/dev/null; xcrun simctl install "$id" build/Release-iphonesimulator/GlitchCamera.app
