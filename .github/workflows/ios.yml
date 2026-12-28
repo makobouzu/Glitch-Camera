@@ -4,7 +4,7 @@ on:
     branches: [ios]
     paths: ['ios/**', '.github/workflows/ios.yml']
 permissions:
-  contents: write # only for the branch ios-screens
+  contents: read
 jobs:
   build:
     runs-on: xcode-27
@@ -19,7 +19,7 @@ jobs:
           echo "::notice::$(xcodebuild -version | tr '\n' ' ') $(xcrun swift --version 2>/dev/null | head -1)"
           for sdk in iphonesimulator iphoneos; do
             xcodebuild -project GlitchCamera.xcodeproj -target GlitchCamera -configuration Release -sdk $sdk SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee log.txt | grep -E "error:|warning:|BUILD" | sort -u \
-              | sed -E 's#^.*/ios/(GlitchCamera/[^:]+):([0-9]+):([0-9]+): (error|warning): (.*)#::\4 file=ios/\1,line=\2::\5#' || { tail -40 log.txt; exit 1; }
+              | sed -E 's#^.*/ios/(GlitchCamera/[^:]+):([0-9]+):([0-9]+): (error|warning): (.*)#::\4 file=ios/\1,line=\2::\5#' || { grep -iE 'error|failed' log.txt | sort -u | head -8 | cut -c1-500 | sed 's/^/::error::/'; exit 1; }
             grep -q "BUILD SUCCEEDED" log.txt
           done
           plutil -p build/Release-iphoneos/GlitchCamera.app/Info.plist | grep -A6 -E "Orientation|MultipleScenes|DeviceFamily|FullScreen" | tr '\n' ' ' | sed 's/^/::notice::/'
@@ -35,10 +35,6 @@ jobs:
         if: always()
         working-directory: ios
         run: bash tools/screens.sh
-      - name: Keep the pictures
+      - uses: actions/upload-artifact@v5
         if: always()
-        working-directory: ios
-        run: |
-          mkdir -p /tmp/s && cp -r shots/. /tmp/s/ && cd /tmp/s && git init -q -b ios-screens && git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Screens of $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ios-screens
+        with: { name: screens, path: ios/shots }
