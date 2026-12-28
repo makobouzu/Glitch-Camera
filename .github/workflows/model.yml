@@ -20,8 +20,8 @@ jobs:
           git clone -q --depth 1 https://github.com/Megvii-BaseDetection/YOLOX
           python convert.py 2>&1 | tee log.txt || { tail -8 log.txt | sed 's/^/::error::/'; exit 1; }
           grep sha256 log.txt | sed 's/^/::notice::/'
-          test -d ../GlitchCamera/People.mlpackage || { tail -8 log.txt | sed 's/^/::error::/'; exit 1; }
+          test -d ../GlitchCamera/PeopleWide.mlpackage || { tail -8 log.txt | sed 's/^/::error::/'; exit 1; }
       - name: Keep the result
         run: |
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add ios/GlitchCamera/People.mlpackage && git commit -m "Core ML model made from YOLOX-S" && git pull --rebase -q && git push
+          git add ios/GlitchCamera/*.mlpackage && git commit -m "Core ML model made from YOLOX-S" && git pull --rebase -q && git push
