@@ -13,13 +13,16 @@ struct AboutView: View {
                     Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(Round(size: 40)).accessibilityLabel(Word.close(language))
                 }
                 Text(Word.lead(language))
-                Text(Word.privacy(language))
-                heading(.language)
                 Picker(Word.language(language), selection: $language) { ForEach(Language.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented)
+                heading(.features)
+                list(Word.features)
+                heading(.privacy)
+                list(Word.promises)
+                link(Word.policy(language), "https://glitch-camera.vercel.app/privacy.html")
                 heading(.credits)
-                Link("makobouzu (Makoto Amano)", destination: URL(string: "https://www.mako-bouzu.com")!).underline()
-                Link(Word.licence(language), destination: URL(string: "https://github.com/Megvii-BaseDetection/YOLOX/blob/main/LICENSE")!).underline()
-                Link(Word.policy(language), destination: URL(string: "https://glitch-camera.vercel.app/privacy.html")!).underline()
+                link("makobouzu (Makoto Amano)", "https://www.mako-bouzu.com")
+                link(Word.origin(language), "https://x.com/makobouzu69/status/1380975565893591040")
+                link(Word.licence(language), "https://github.com/Megvii-BaseDetection/YOLOX/blob/main/LICENSE")
             }
             .font(.system(size: 16, weight: .medium)).lineSpacing(5).tint(.white).padding(22)
         }
@@ -27,4 +30,16 @@ struct AboutView: View {
     }
 
     private func heading(_ w: Word) -> some View { Text(w(language)).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 6) }
+
+    private func link(_ text: String, _ url: String) -> some View {
+        Link(destination: URL(string: url)!) { Text(text).underline().multilineTextAlignment(.leading) }
+    }
+
+    private func list(_ lines: [Language: [String]]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(lines[language] ?? [], id: \.self) { line in
+                HStack(alignment: .firstTextBaseline, spacing: 8) { Text("・").frame(width: 12).accessibilityHidden(true); Text(line) }
+            }
+        }
+    }
 }
