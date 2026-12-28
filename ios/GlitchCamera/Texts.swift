@@ -15,13 +15,13 @@ enum Word: String {
 
     static let looks: [Language: [String]] = [.en: ["None", "Neon", "Cold", "Mono"], .ja: ["なし", "ネオン", "寒色", "白黒"]]
 
-    static let features: [Language: [String]] = [
+    static let featureLines: [Language: [String]] = [
         .en: ["Recognizes people and applies a glitch only to them", "Takes photos and videos, and saves them to Photos", "Glitch strength adjustable from 0 to 100",
               "In videos, the sound breaks up at the same moments as the picture (sound recording can be turned off)", "Four color looks: None, Neon, Cold and Mono"],
         .ja: ["人を認識し、その部分だけにグリッチをかける", "写真とビデオを撮影し、写真アプリに保存できる", "グリッチの強さを0から100で調整できる",
               "ビデオの音声にも、映像と同じ瞬間にノイズが入る（録音はオフにできる）", "色味は、なし、ネオン、寒色、白黒の4種類から選べる"],
     ]
-    static let promises: [Language: [String]] = [
+    static let privacyLines: [Language: [String]] = [
         .en: ["All processing happens on the device", "Pictures and sound are never sent anywhere", "No ads and no account"],
         .ja: ["処理はすべて端末の中だけで行う", "映像や音声を外部に送信しない", "広告もアカウント登録もない"],
     ]
