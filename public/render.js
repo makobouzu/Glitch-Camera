@@ -17,15 +17,18 @@ q=p+vec2(d,(r-.5)*.1);if(q.x>.01&&q.x<.99&&M(q)<.12)return true;}
 for(int i=0;i<9;i++){float f=float(i);q=vec2(h1(vec3(p*91.,r*7.+f)),h1(vec3(p*57.,r*5.-f)))*.96+.02;if(M(q)<.12)return true;}return true;}
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}`;
 // The picture itself breaking, the way damaged video does: held lines, torn rows, lost blocks, split colour
+// Every person has a number, and with it a noise and a clock of their own: two people side by side never break alike.
 const BREAK = TOOLS + `
+uniform sampler2D uWho;float me=0.,T=0.;
+float who(vec2 p){vec2 s=vec2(textureSize(uWho,0));return floor(texelFetch(uWho,ivec2(clamp(p*s,vec2(0.),s-1.)),0).g*255.+.5);}
 vec3 fr(vec2 q){return texture(uFrame,1.-abs(1.-abs(q))).rgb;} // mirrored at the edges
 vec3 split(vec2 q,float s){return vec3(fr(q+vec2(s,0)).r,fr(q).g,fr(q-vec2(s,0)).b);}
-float r1(float x,float y,float z){return h1(vec3(x,y,mod(z,701.)));}
+float r1(float x,float y,float z){return h1(vec3(x+me*13.7,y,mod(z,701.)));}
 vec4 layer(vec2 p,float n,float ratio,float seed){
  // uneven columns, each cut into uneven blocks
  float X=p.x*uAspect*n,cx=floor(X),w=1.;if(h1(vec3(floor(cx/3.),seed,1.))<.4){cx=floor(cx/3.)*3.;w=3.;}
  float rows=n*ratio*(.5+h1(vec3(cx,seed,2.))*1.3),Y=p.y*rows+h1(vec3(cx,seed,3.)),cy=floor(Y);
- float rate=1.5+9.*pow(h1(vec3(cx,cy,seed+4.)),3.),tk=floor(uTime*rate+h1(vec3(cy,cx,seed)));
+ float rate=1.5+9.*pow(h1(vec3(cx,cy,seed+4.)),3.),tk=floor(T*rate+h1(vec3(cy,cx,seed)));
  vec3 id=vec3(cx+seed*17.,cy,mod(tk,997.));
  vec2 a=vec2(cx/n/uAspect,(cy-h1(vec3(cx,seed,3.)))/rows),z=vec2(w/n/uAspect,1./rows),c=a+z*.5,f=(p-a)/z;
  float hit=max(M(c),max(max(M(a+z*vec2(.2,.2)),M(a+z*vec2(.8,.2))),max(M(a+z*vec2(.2,.8)),M(a+z*.8))));
@@ -42,18 +45,18 @@ vec4 layer(vec2 p,float n,float ratio,float seed){
  vec2 e=min(f,1.-f)*z*uRes;if(min(e.x,e.y)<1.5&&h1(id+23.)>.9)col=h1(id+29.)>.5?col*1.7+.12:col*.25;
  return vec4(clamp(col,0.,1.),(.35+.65*h1(id+31.))*step(h1(id+37.),.25+uNoise*.75));}
 // pieces of the surroundings, dragged and piled up, over their smeared colours; torn sideways, colours slipping
-vec3 pieces(float burst){float n=mix(34.,7.,uSize),tk=mod(floor(uTime*11.),911.);
+vec3 pieces(float burst){float n=mix(34.,7.,uSize),tk=mod(floor(T*11.),911.);
  float band=floor(uv.y*n*1.7+h1(vec3(floor(uv.y*n*.4),tk,3.))*3.),tear=h1(vec3(band,floor(tk*.5),7.));
  vec2 p=uv+vec2((tear>.62?h1(vec3(band,tk,11.))-.5:0.)*(.1+.18*burst)*uNoise,0.);
  vec3 c=fill(p);
- vec4 l1=layer(p,n*.6,.42,1.),l2=layer(p,n*1.3,.3,2.),l3=layer(p,n*4.5,.1,3.);
+ vec4 l1=layer(p,n*.6,.42,1.+me),l2=layer(p,n*1.3,.3,2.+me),l3=layer(p,n*4.5,.1,3.+me);
  c=mix(c,l1.rgb,l1.a*.9);c=mix(c,l2.rgb,l2.a*min(1.,mix(.5,.95,uNoise)));c=mix(c,l3.rgb,l3.a*min(1.,uNoise));
  float sh=(.006+.022*h1(vec3(band,tk,13.))+.03*burst)*uNoise;
  c.r=mix(c.r,texture(uPrev,uv+vec2(sh,0.)).r,.6*step(.4,M(uv+vec2(sh,0.))));c.b=mix(c.b,texture(uPrev,uv-vec2(sh,0.)).b,.6*step(.4,M(uv-vec2(sh,0.))));
- vec2 q=floor(vec2(p.x*uAspect*n*.8,p.y*n*1.6));float e=h1(vec3(q,floor(uTime*7.)));
+ vec2 q=floor(vec2(p.x*uAspect*n*.8,p.y*n*1.6));float e=h1(vec3(q,floor(T*7.)));
  if(e<.14*uNoise)c=floor(c*3.+.5)/3.;else if(e>1.-.05*uNoise)c=c.gbr*1.5;else if(e>1.-.08*uNoise)c=1.-c;
  return c;}
-void main(){float H=uRes.y/720.,T=uTime,asp=uAspect,N=uNoise,sz=mix(.6,1.8,uSize);
+void main(){me=who(uv);T=uTime+me*3.71;float H=uRes.y/720.,asp=uAspect,N=uNoise,sz=mix(.6,1.8,uSize);
  // it holds, then snaps
  float beat=floor(T*1.7),in1=fract(T*1.7),burst=step(1.-.55*N,r1(beat,3.,7.))*step(in1,.45),fast=floor(T*16.);
  // bands of unequal height, each broken in its own way
@@ -67,7 +70,7 @@ void main(){float H=uRes.y/720.,T=uTime,asp=uAspect,N=uNoise,sz=mix(.6,1.8,uSize
  // rows and threads that leave the rectangle
  float out1=(rk>.80?sign(shift)*(rk-.80)*.75:0.)*N/asp;
  float px=floor(uv.x*uRes.x/max(1.,1.6*H)),grp=floor(px/9.),hg=r1(grp,floor(T*1.3),12.),th=r1(px,floor(T*1.3),13.),drip=(hg>.62?(hg-.62)*.42*(.35+.65*th):0.)*N;
- float in0=step(.5,M(uv)),side=step(.5,M(uv-vec2(out1,0.))),low=step(.5,M(uv+vec2(0.,drip)));
+ float in0=step(.5,M(uv)),side=step(.5,M(uv-vec2(out1,0.)))*float(who(uv-vec2(out1,0.))==me),low=step(.5,M(uv+vec2(0.,drip)))*float(who(uv+vec2(0.,drip))==me);
  if(max(in0,max(side,low))<.5){o=vec4(fr(uv),0);return;}
  float sp=(.0035+.004*r1(bi,bt,14.)+.020*burst*r1(row,rt,15.))*N/asp;
  vec3 c;
@@ -143,7 +146,7 @@ export function createRenderer(canvas, soft = 1) { // soft: how much smaller the
   };
   const free = x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); };
   const frame = tex(), rawMask = tex();
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1));
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 1, 1, 0, gl.RG, gl.UNSIGNED_BYTE, new Uint8Array(2));
   gl.bindVertexArray(gl.createVertexArray());
   let T = {}, W = 0, H = 0;
 
@@ -176,17 +179,17 @@ export function createRenderer(canvas, soft = 1) { // soft: how much smaller the
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
     },
-    setMask(data, w, h) {
+    setMask(data, w, h) { // two bytes a point: glitched or not, and whose it is
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, rawMask);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, w, h, 0, gl.RG, gl.UNSIGNED_BYTE, data);
     },
     render(s) {
       const c = { uAspect: W / H, uTime: s.time, uRes: [W, H] };
       draw(P.mask, T.m[0], { ...c, uMask: rawMask });
       const uM = T.m[0].t, g = T.g[1];
       draw(P.hole, T.hole[0], { ...c, uFrame: frame, uM }); mip(T.hole[0]);
-      draw(P.glitch, g, { ...c, uRes: [g.w, g.h], uFrame: frame, uM, uHole: T.hole[0].t, uPrev: T.g[0].t, uNoise: s.noise, uSize: s.size }); T.g.reverse();
+      draw(P.glitch, g, { ...c, uRes: [g.w, g.h], uFrame: frame, uM, uWho: rawMask, uHole: T.hole[0].t, uPrev: T.g[0].t, uNoise: s.noise, uSize: s.size }); T.g.reverse();
       draw(P.comp, T.c[0], { ...c, uFrame: frame, uG: g.t });
       if (s.look) mip(T.c[0]);
       draw(P.grade, null, { ...c, uC: T.c[0].t, uM, uLook: s.look });

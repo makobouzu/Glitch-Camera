@@ -132,7 +132,7 @@ function loop(t) {
     // Up to the middle of the dial the glitch comes more and more often (95% of the time at 50). From there on it also gets wilder.
     const v = S.amount, wild = Math.max(0, v * 2 - 1), share = v <= .5 ? v * 1.9 : Math.min(1, .95 + wild * .1);
     S.noise = .85 + .75 * wild;
-    R.setMask(flicker.draw(t / 1000, share, mw, mh, calmMotion.matches, wild * .16), mw, mh); R.render(S);
+    R.setMask(flicker.draw(t / 1000, share, mw, mh, calmMotion.matches, wild * .16, cap.width / cap.height, S.noise), mw, mh); R.render(S);
     broken_?.port.postMessage(flicker.level * (.35 + .65 * v)); view.style.visibility = ''; }
   if (recorder) $('clock').textContent = new Date(performance.now() - recStart).toISOString().slice(14, 19);
 }
