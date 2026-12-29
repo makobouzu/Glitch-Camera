@@ -35,7 +35,7 @@ final class Renderer {
             return try? device.makeRenderPipelineState(descriptor: d)
         }
         guard let a = pipe("hole"), let b = pipe("glitch"), let c = pipe("comp"), let d = pipe("grade"), let e = pipe("copy"),
-              let m = Self.texture(device, Flicker.width, Flicker.height, .r8Unorm, .shaderRead) else { return nil }
+              let m = Self.texture(device, Flicker.width, Flicker.height, .rg8Unorm, .shaderRead) else { return nil }
         hole = a; glitch = b; comp = c; grade = d; copy = e; mask = m
         CVMetalTextureCacheCreate(nil, nil, device, nil, &cache)
         guard cache != nil else { return nil }
@@ -91,7 +91,7 @@ final class Renderer {
         var made: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
         guard let made, let (keepIn, source) = wrap(frame), let (keepOut, out) = wrap(made), let b = commands.makeCommandBuffer() else { return nil }
-        map.withUnsafeBytes { mask.replace(region: MTLRegionMake2D(0, 0, Flicker.width, Flicker.height), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: Flicker.width) }
+        map.withUnsafeBytes { mask.replace(region: MTLRegionMake2D(0, 0, Flicker.width, Flicker.height), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: Flicker.width * 2) }
         pass(b, hole, to: holes, [source, mask]); mip(b, holes)
         pass(b, glitch, to: pieces[1], [source, mask, holes, pieces[0]], uniforms(time, pieces[1], look, noise: noise)); pieces.swapAt(0, 1)
         pass(b, comp, to: mixed, [source, pieces[0]]); mip(b, mixed)

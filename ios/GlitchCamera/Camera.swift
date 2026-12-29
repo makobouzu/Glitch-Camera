@@ -224,7 +224,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
         clock += min(0.1, max(0, t - before)) * (calm ? 0.3 : 1 + 0.6 * wild); before = t
         if clock > 3600 { clock = 0 }
         flicker.update(boxes, at: t)
-        let map = flicker.draw(at: t, amount: share, grow: wild * 0.16, calm: calm)
+        let map = flicker.draw(at: t, amount: share, grow: wild * 0.16, calm: calm, shape: Double(size.width / size.height), noise: 0.85 + 0.75 * wild)
         noise.level = flicker.level * (0.35 + 0.65 * v)
         guard let picture = renderer?.render(frame, map: map, time: clock, look: settings.look, noise: 0.85 + 0.75 * wild, to: layer) else { return }
         last = picture; if recorder?.size == size { recorder?.add(picture, at: time) }
